@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --color-base: #080b0d;
+  --color-surface: #101619;
+  --color-panel: #151d20;
+  --color-line: #263238;
+  --color-line-soft: #1c262a;
+  --color-accent: #42dca0;
+  --color-pos: #39d98a;
+  --color-neg: #ff5c67;
+  --color-neu: #e7c84b;
+  --color-ink: #f3f5f5;
+  --color-muted: #91a0a5;
+  --color-faint: #5d6c71;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-base text-ink font-sans antialiased;
+    background-image:
+      radial-gradient(1100px 500px at 78% -8%, rgba(66, 220, 160, 0.055), transparent 60%),
+      radial-gradient(800px 420px at 8% 0%, rgba(66, 220, 160, 0.025), transparent 55%);
+    background-attachment: fixed;
+  }
+  ::selection {
+    background: rgba(66, 220, 160, 0.25);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b0f11;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #263238;
+    border-radius: 6px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #35474d;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.7);
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply bg-panel border border-line rounded-xl;
+  }
+  .panel-flat {
+    @apply bg-surface border border-line rounded-xl;
+  }
+  .label {
+    @apply text-[11px] uppercase tracking-[0.14em] text-muted;
+  }
+  .num {
+    @apply font-mono tabular-nums;
+  }
+  .row-hover {
+    @apply transition-colors hover:bg-white/[0.025];
+  }
+  .focus-ring {
+    @apply focus:outline-none focus:border-accent/60 focus:ring-2 focus:ring-accent/10;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.35s ease-out both;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #151d20 0%, #1d272b 50%, #151d20 100%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+}
