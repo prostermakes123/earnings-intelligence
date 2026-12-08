@@ -92,7 +92,7 @@ async def build_event(client,item,today):
     ticker=str(item.get("symbol") or "").upper()
     try: earnings_day=date.fromisoformat(str(item.get("date"))[:10])
     except Exception: return None
-    if not ticker or earnings_day>today or earnings_day<today-timedelta(days=7): return None
+    if not ticker or earnings_day>today or earnings_day<today-timedelta(days=6): return None
     headers={"X-Finnhub-Token":FINNHUB_API_KEY}
     try: profile=await get_json(client,"https://finnhub.io/api/v1/stock/profile2",{"symbol":ticker},headers)
     except Exception as exc: log.info("Profile failed for %s: %s",ticker,exc); return None
@@ -120,7 +120,7 @@ async def build_event(client,item,today):
     if usable and GEMINI_API_KEY:
         evidence=[{"publisher":a["source"],"headline":a["headline"],"analysis":a["analysis"]} for a in usable]
         try:
-            synthesis=await gemini(client,f"""Synthesize post-earnings coverage for {company} ({ticker}). Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Separate media sentiment from financial surprise. Use only evidence. JSON keys: executive_summary, media_consensus (bullish|bearish|mixed|neutral), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[], bearish_findings[], key_risks[], disagreements[], coverage_notes. Evidence: {json.dumps(evidence)}""")
+            synthesis=await gemini(client,f"""Synthesize post-earnings coverage for {company} ({ticker}). Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Separate media sentiment from financial surprise. Use only evidence. JSON keys: executive_summary, media_consensus (bullish|bearish|mixed|neutral), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[], bearish_findings[], key_risks[], disagreements[], guidance_comparison (object with new_guidance, prior_guidance, analyst_expectations, assessment, evidence; use null when sources do not explicitly provide them), coverage_notes. Evidence: {json.dumps(evidence)}""")
         except Exception as exc: log.warning("Synthesis failed for %s: %s",ticker,exc)
     return {"ticker":ticker,"company":company,"earnings_date":earnings_day.isoformat(),"market_cap":cap,
       "market_cap_display":("USD "+str(round(cap/1e12,2))+"T") if cap>=1e12 else ("USD "+str(round(cap/1e9))+"B"),
@@ -141,20 +141,20 @@ def status():
 
 @router.get("/dashboard")
 def dashboard(session:Session=Depends(get_db)):
-    cutoff=date.today()-timedelta(days=7)
+    cutoff=date.today()-timedelta(days=6)
     rows=session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date>=cutoff).order_by(EarningsNewsEvent.earnings_date.desc())).all()
     return {"events":[unpack(x) for x in rows],"count":len(rows),"window_start":cutoff.isoformat(),"window_end":date.today().isoformat(),"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY)}
 
 @router.get("/historical")
 def historical(session:Session=Depends(get_db)):
-    cutoff=date.today()-timedelta(days=7)
+    cutoff=date.today()-timedelta(days=6)
     rows=session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date<cutoff).order_by(EarningsNewsEvent.earnings_date.desc()).limit(250)).all()
     return {"events":[unpack(x) for x in rows],"count":len(rows)}
 
 @router.post("/refresh")
 async def refresh(session:Session=Depends(get_db)):
     if not FINNHUB_API_KEY: raise HTTPException(503,"Add FINNHUB_API_KEY to backend/.env, then restart the backend.")
-    today=date.today(); start=today-timedelta(days=7)
+    today=date.today(); start=today-timedelta(days=6)
     async with httpx.AsyncClient(timeout=20) as client:
         try:
             calendar=await get_json(client,"https://finnhub.io/api/v1/calendar/earnings",{"from":start.isoformat(),"to":today.isoformat()},{"X-Finnhub-Token":FINNHUB_API_KEY})
