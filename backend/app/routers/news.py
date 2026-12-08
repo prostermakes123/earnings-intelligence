@@ -118,7 +118,7 @@ async def build_event(client,item,today):
         if len(articles)<3: articles += await gdelt_articles(client,ticker,company,start,today)
     unique={}
     for a in articles:
-        key=(a.get("url","").split("?")[0].rstrip("/") or re.sub(r"\W+","",a.get("headline","").lower()))
+        key=(re.sub(r"\W+","",a.get("headline","").lower()) or a.get("url","").split("?")[0].rstrip("/"))
         if key: unique.setdefault(key,a)
     analyzed=[]
     for a in list(unique.values())[:8]: analyzed.append(await read_article(client,a))
