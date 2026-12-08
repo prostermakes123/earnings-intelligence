@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Activity,
   BarChart3,
   Bell,
   ChevronsUpDown,
@@ -13,7 +12,6 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   Star,
-  TrendingUp,
   Upload,
   X,
 } from "lucide-react";
@@ -29,14 +27,6 @@ const NAV_GROUPS = [
       { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
       { to: "/companies", label: "Companies", icon: Gauge },
       { to: "/watchlist", label: "Watchlist", icon: Star },
-    ],
-  },
-  {
-    label: "Research",
-    items: [
-      { to: "/analyzer", label: "Transcript Analyzer", icon: Upload },
-      { to: "/sentiment", label: "Sentiment Trends", icon: TrendingUp },
-      { to: "/drift", label: "Drift Detection", icon: Activity },
     ],
   },
   {
