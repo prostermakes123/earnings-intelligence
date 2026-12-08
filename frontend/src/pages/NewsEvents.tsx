@@ -1,0 +1,62 @@
+import { useEffect, useState } from "react";
+import { Activity, Archive, CalendarDays, ExternalLink, Newspaper, RefreshCw, Sparkles } from "lucide-react";
+import { api } from "../lib/api";
+
+type Article = {
+  headline: string; source: string; url: string; published_at?: string; text_access?: string;
+  analysis?: { summary?: string; stance?: string; confidence?: number; bullish_points?: string[]; bearish_points?: string[]; key_claims?: string[]; reliability_notes?: string };
+};
+export type NewsEvent = {
+  ticker: string; company: string; earnings_date: string; market_cap_display: string;
+  expectations?: { eps?: {status:string;actual?:number;estimate?:number}; revenue?: {status:string;actual?:number;estimate?:number}; guidance?: {status:string;note?:string} };
+  article_count: number; analyzed_article_count: number; analysis_status: string; articles: Article[];
+  synthesis?: { executive_summary?: string; media_consensus?: string; sentiment_score?: number; confidence?: number; bullish_findings?: string[]; bearish_findings?: string[]; key_risks?: string[]; disagreements?: string[]; coverage_notes?: string };
+};
+export function money(value: number | undefined) { return value == null ? "Unavailable" : value.toLocaleString(undefined,{maximumFractionDigits:2}); }
+export function EventCard({event}:{event:NewsEvent}) {
+  const s=event.synthesis;
+  const tone=s?.media_consensus==="bullish"?"text-pos":s?.media_consensus==="bearish"?"text-neg":"text-neu";
+  return <article className="panel overflow-hidden">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line-soft px-4 py-4">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2"><span className="num rounded border border-line bg-white/[0.04] px-2 py-1 text-[12px] font-bold text-ink">{event.ticker}</span><span className="text-[13px] font-semibold text-ink">{event.company}</span><span className="text-[11px] text-faint">{event.market_cap_display}</span></div>
+        <div className="mt-2 flex items-center gap-2 text-[11px] text-muted"><CalendarDays size={12}/> Earnings {event.earnings_date}</div>
+      </div>
+      <div className="text-right"><div className="text-[10px] uppercase tracking-wider text-faint">News analysis</div><div className="mt-1 text-[11px] font-semibold text-ink">{event.analysis_status==="analyzed"?"AI analyzed":event.analysis_status==="articles_found"?"Articles found · AI pending":"Awaiting articles"}</div><div className="mt-1 text-[10px] text-faint">{event.article_count} articles · {event.analyzed_article_count} analyzed</div></div>
+    </div>
+    <div className="grid gap-3 border-b border-line-soft px-4 py-3 sm:grid-cols-3">
+      {(["eps","revenue","guidance"] as const).map(key=>{const v=event.expectations?.[key];return <div key={key} className="rounded-lg border border-line-soft bg-white/[0.015] p-3"><div className="text-[10px] uppercase tracking-wider text-faint">{key==="eps"?"EPS vs consensus":key==="revenue"?"Revenue vs consensus":"Forward guidance"}</div><div className={`mt-1 text-[12px] font-semibold ${v?.status==="beat"?"text-pos":v?.status==="miss"?"text-neg":"text-muted"}`}>{v?.status==="unavailable"?"Unavailable":v?.status==="not_available_from_calendar"?"Not available":v?.status??"Unavailable"}</div>{key!=="guidance"&&v&&<div className="mt-1 text-[10px] text-faint">Actual {money(v.actual)} · Est. {money(v.estimate)}</div>}</div>})}
+    </div>
+    {s?<div className="space-y-3 px-4 py-4">
+      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-accent"><Sparkles size={13}/> AI cross-article synthesis <span className={`ml-auto normal-case ${tone}`}>{s.media_consensus??"Unrated"} media tone {s.sentiment_score==null?"":`· ${s.sentiment_score.toFixed(2)}`}</span></div>
+      <p className="text-[12px] leading-relaxed text-ink">{s.executive_summary}</p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-pos">Bullish findings</div><ul className="list-disc space-y-1 pl-4 text-[11px] text-muted">{(s.bullish_findings??[]).map((x,i)=><li key={i}>{x}</li>)}</ul></div>
+        <div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-neg">Bearish findings / risks</div><ul className="list-disc space-y-1 pl-4 text-[11px] text-muted">{[...(s.bearish_findings??[]),...(s.key_risks??[])].map((x,i)=><li key={i}>{x}</li>)}</ul></div>
+      </div>
+      {s.disagreements?.length ? <p className="text-[11px] text-muted"><b className="text-ink">Publisher disagreements:</b> {s.disagreements.join(" · ")}</p>:null}
+      <p className="text-[10px] text-faint">Confidence {s.confidence==null?"not reported":`${Math.round(s.confidence*100)}%`} · Media sentiment is separate from the EPS/revenue surprise.</p>
+    </div>:<div className="px-4 py-3 text-[11px] text-muted">{event.article_count?"Articles were found, but AI synthesis is not available yet. Configure Gemini and refresh.":"No qualifying post-announcement articles were found in the connected feeds."}</div>}
+    <div className="border-t border-line-soft px-4 py-3">
+      <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-faint"><Newspaper size={12}/> Article sources</div>
+      {event.articles?.length?<div className="space-y-2">{event.articles.map((a,i)=><div key={a.url||i} className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><div className="text-[11px] font-medium text-ink">{a.headline||"Untitled article"}</div><div className="mt-0.5 text-[10px] text-faint">{a.source} · {a.text_access==="full_text_extracted"?"Full text extracted":a.text_access==="limited_or_paywalled"?"Limited / possibly paywalled":"Metadata only"}</div>{a.analysis?.summary&&<p className="mt-1 text-[11px] leading-relaxed text-muted">{a.analysis.summary}</p>}</div>{a.url&&<a href={a.url} target="_blank" rel="noreferrer" className="shrink-0 text-accent hover:text-ink" aria-label="Open article"><ExternalLink size={13}/></a>}</div>)}</div>:<p className="text-[10px] text-faint">No article links are stored for this event yet.</p>}
+    </div>
+  </article>;
+}
+export function NewsEventsPage({historical=false}:{historical?:boolean}) {
+  const [events,setEvents]=useState<NewsEvent[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [refreshing,setRefreshing]=useState(false);
+  const [error,setError]=useState("");
+  const [status,setStatus]=useState<{finnhub_configured:boolean;gemini_configured:boolean}|null>(null);
+  async function load(){setLoading(true);setError("");try{const [data,st]=await Promise.all([api.get<{events:NewsEvent[]}>(historical?"/news/historical":"/news/dashboard"),api.get<typeof status>("/news/status")]);setEvents(data.events??[]);setStatus(st);}catch(e){setError(e instanceof Error?e.message:"Could not load earnings news.");}finally{setLoading(false);}}
+  async function refresh(){setRefreshing(true);setError("");try{await api.post("/news/refresh");await load();}catch(e){setError(e instanceof Error?e.message:"Refresh failed.");}finally{setRefreshing(false);}}
+  useEffect(()=>{void load();},[historical]);
+  return <div className="space-y-5 animate-fade-up">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">{historical?"Archived earnings":"Post-earnings news monitor"}</div><h1 className="mt-1 text-[24px] font-semibold tracking-tight text-ink">{historical?"Historical earnings":"Earnings intelligence"}</h1><p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-muted">{historical?"Past earnings events and their saved article coverage and AI reports.":"Mega-cap companies above USD 200B that reported in the rolling last seven days. Coverage is restricted to articles published after the announcement."}</p></div>{!historical&&<button onClick={()=>void refresh()} disabled={refreshing} className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-3 text-[12px] font-semibold text-[#04120c] disabled:opacity-60"><RefreshCw size={13} className={refreshing?"animate-spin":""}/>{refreshing?"Refreshing…":"Refresh earnings & news"}</button>}</div>
+    {!historical&&<div className="grid gap-3 sm:grid-cols-2"><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Finnhub data feed</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.finnhub_configured?"Connected":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Earnings calendar, market capitalization, EPS/revenue actuals and estimates, company news.</div></div><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Gemini article analyst</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.gemini_configured?"Configured":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Article-level analysis and cross-publisher synthesis. No synthetic AI results are shown.</div></div></div>}
+    {error&&<div className="rounded-lg border border-neg/30 bg-neg/5 px-3 py-3 text-[11px] text-neg">{error}</div>}
+    {loading?<div className="panel p-8 text-center text-[12px] text-muted">Loading earnings events…</div>:events.length?<div className="space-y-3">{events.map((event)=><EventCard key={event.ticker+event.earnings_date} event={event}/>)}</div>:<div className="panel p-8 text-center"><div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white/[0.03] text-faint">{historical?<Archive size={18}/>:<Activity size={18}/>}</div><h2 className="mt-3 text-[14px] font-semibold text-ink">{historical?"No historical events yet":"No earnings events loaded"}</h2><p className="mx-auto mt-1 max-w-lg text-[11px] leading-relaxed text-muted">{historical?"Once events age out of the seven-day dashboard window, they will appear here automatically.":"Configure your Finnhub key, then select Refresh earnings & news. Only real earnings events and verified article sources will be stored."}</p></div>}
+    <p className="text-[10px] leading-relaxed text-faint">Data availability depends on provider plan limits. Article text may be inaccessible or paywalled; those records are labelled metadata-only or limited and are not represented as full-text AI analysis. This is research software, not investment advice.</p>
+  </div>;
+}
