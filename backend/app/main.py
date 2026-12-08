@@ -18,7 +18,7 @@ from .routers import (
     backtest,
     companies,
     dashboard,
-    models_api,
+    models_api,\n    news,
     notifications,
     sentiment,
     settings_api,
@@ -62,7 +62,7 @@ async def optional_bearer_auth(request: Request, call_next):
     return await call_next(request)
 
 
-app.include_router(dashboard.router)
+app.include_router(dashboard.router)\napp.include_router(news.router)
 app.include_router(companies.router)
 app.include_router(transcripts.router)
 app.include_router(sentiment.router)
