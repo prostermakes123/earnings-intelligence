@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
+  Archive,
   BarChart3,
   Bell,
   ChevronsUpDown,
@@ -25,6 +26,7 @@ const NAV_GROUPS = [
     label: "Overview",
     items: [
       { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+      { to: "/historical", label: "Historical", icon: Archive },
       { to: "/companies", label: "Companies", icon: Gauge },
       { to: "/watchlist", label: "Watchlist", icon: Star },
     ],
@@ -56,7 +58,7 @@ function Logo() {
         </svg>
       </span>
       <span className="leading-none">
-        <span className="block text-[13.5px] font-semibold tracking-tight text-ink">Earnings Call</span>
+        <span className="block text-[13.5px] font-semibold tracking-tight text-ink">Earnings Intelligence</span>
         <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.22em] text-accent/80">Intelligence</span>
       </span>
     </Link>
@@ -225,7 +227,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             Research mode
           </div>
           <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted">
-            Sentiment is a research signal, not investment advice. Demo transcripts are labelled.
+            AI analysis summarizes post-earnings reporting. Verify source articles before drawing conclusions.
           </p>
         </div>
         <div className="mt-2.5 flex items-center justify-between px-1 text-[10px] text-faint">
@@ -343,9 +345,9 @@ export function Layout() {
         <footer className="mx-auto max-w-[1560px] px-4 pb-8 pt-2 md:px-6">
           <div className="flex flex-col gap-1 border-t border-line-soft pt-4 text-[10.5px] leading-relaxed text-faint md:flex-row md:items-center md:justify-between">
             <span>
-              Earnings Call Intelligence · research tooling only. Sentiment and event studies do not constitute investment advice.
+              Earnings Intelligence · financial news research tooling, not investment advice.
             </span>
-            <span>Transcripts marked DEMO are synthetic fixtures; prices are sourced from the configured provider.</span>
+            <span>Article coverage is limited by publisher access and connected data-provider plans.</span>
           </div>
         </footer>
       </div>
