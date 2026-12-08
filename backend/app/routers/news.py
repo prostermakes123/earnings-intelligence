@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, logging, os, re
+import asyncio, json, logging, os, re, time
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -15,6 +15,8 @@ router = APIRouter(prefix="/api/news", tags=["financial news"])
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 CAP_FLOOR = 200_000_000_000
+_gdelt_lock = asyncio.Lock()
+_gdelt_last_call = 0.0
 
 class EarningsNewsEvent(Base):
     __tablename__ = "earnings_news_events"
@@ -75,6 +77,11 @@ async def read_article(client, article):
         log.info("Article extraction failed: %s",exc); article["text_access"]="metadata_only"; return article
 
 async def gdelt_articles(client,ticker,company,start,end):
+    global _gdelt_last_call
+    async with _gdelt_lock:
+        wait = 5.0 - (time.monotonic() - _gdelt_last_call)
+        if wait > 0: await asyncio.sleep(wait)
+        _gdelt_last_call = time.monotonic()
     params={"query":f'"{company}" ({ticker}) earnings',"mode":"ArtList","format":"json","maxrecords":"8","sort":"DateDesc","startdatetime":start.strftime("%Y%m%d000000"),"enddatetime":end.strftime("%Y%m%d235959")}
     try:
         data=await get_json(client,"https://api.gdeltproject.org/api/v2/doc/doc",params)
