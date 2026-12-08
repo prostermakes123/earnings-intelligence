@@ -67,7 +67,7 @@ async def read_article(client, article):
         body=clean_html(r.text)[:14000]
         article["text_access"]="full_text_extracted" if len(body)>=500 else "limited_or_paywalled"
         if len(body)>=500 and GEMINI_API_KEY:
-            prompt=f"""Analyze ONLY this article about {article['company']} ({article['ticker']}). Return JSON keys summary, stance (bullish|bearish|mixed|neutral), confidence (0-1), bullish_points[], bearish_points[], key_claims[], management_quotes[] (direct quotes only), journalist_interpretation[], reliability_notes. Do not invent facts. Headline: {article['headline']} Publisher: {article['source']} Text: {body}"""
+            prompt=f"""Analyze ONLY this article about {article['company']} ({article['ticker']}). Return JSON keys summary, stance (bullish|bearish|mixed|neutral), confidence (0-1), bullish_points[], bearish_points[], key_claims[], management_quotes[] (direct quotes only), journalist_interpretation[], guidance_evidence (object with new_guidance, prior_guidance, analyst_expectations, assessment, direct_evidence; use null unless explicitly stated), reliability_notes. Do not invent facts. Headline: {article['headline']} Publisher: {article['source']} Text: {body}"""
             try: article["analysis"]=await gemini(client,prompt)
             except Exception as exc: log.warning("Article AI failed: %s",exc); article["analysis_error"]="AI analysis unavailable"
         return article
@@ -126,7 +126,7 @@ async def build_event(client,item,today):
       "market_cap_display":("USD "+str(round(cap/1e12,2))+"T") if cap>=1e12 else ("USD "+str(round(cap/1e9))+"B"),
       "eps_actual":item.get("epsActual"),"eps_estimate":item.get("epsEstimate"),
       "revenue_actual":item.get("revenueActual"),"revenue_estimate":item.get("revenueEstimate"),
-      "expectations":{"eps":compare(item.get("epsActual"),item.get("epsEstimate")),"revenue":compare(item.get("revenueActual"),item.get("revenueEstimate")),"guidance":{"status":"unavailable","note":"Guidance and guidance consensus are not supplied by this earnings-calendar record."}},
+      "expectations":{"eps":compare(item.get("epsActual"),item.get("epsEstimate")),"revenue":compare(item.get("revenueActual"),item.get("revenueEstimate")),"guidance":{"status":"not_available_from_calendar","note":"Only guidance explicitly found in accessible post-earnings articles is summarized separately."}},
       "articles":analyzed,"article_count":len(analyzed),"analyzed_article_count":len(usable),"synthesis":synthesis,
       "analysis_status":"analyzed" if synthesis else ("articles_found" if analyzed else "awaiting_articles"),
       "ai_configured":bool(GEMINI_API_KEY),"last_refreshed":datetime.now(timezone.utc).isoformat()}
