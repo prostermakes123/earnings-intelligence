@@ -4,6 +4,10 @@ import logging
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -18,7 +22,8 @@ from .routers import (
     backtest,
     companies,
     dashboard,
-    models_api,\n    news,
+    models_api,
+    news,
     notifications,
     sentiment,
     settings_api,
@@ -62,7 +67,8 @@ async def optional_bearer_auth(request: Request, call_next):
     return await call_next(request)
 
 
-app.include_router(dashboard.router)\napp.include_router(news.router)
+app.include_router(dashboard.router)
+app.include_router(news.router)
 app.include_router(companies.router)
 app.include_router(transcripts.router)
 app.include_router(sentiment.router)
