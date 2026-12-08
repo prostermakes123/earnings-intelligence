@@ -59,7 +59,7 @@ function Logo() {
       </span>
       <span className="leading-none">
         <span className="block text-[13.5px] font-semibold tracking-tight text-ink">Earnings Intelligence</span>
-        <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.22em] text-accent/80">Intelligence</span>
+        <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.22em] text-accent/80">Market research</span>
       </span>
     </Link>
   );
@@ -317,7 +317,7 @@ export function Layout() {
                 className="hidden h-9 items-center gap-1.5 rounded-lg border border-accent/40 bg-accent px-3 text-[12px] font-semibold text-[#04120c] transition-colors hover:bg-accent/90 sm:inline-flex"
               >
                 <Upload size={13} />
-                Analyze
+                Legacy Analyzer
               </Link>
               <Link
                 to="/notifications"
