@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import Column, Date, DateTime, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Session
 from ..config import FINNHUB_API_KEY
+from ..models import Company, EarningsCall, SentimentResult, Transcript
 from ..db import Base, get_db
 
 log = logging.getLogger(__name__)
@@ -156,7 +157,31 @@ def dashboard(session:Session=Depends(get_db)):
 def historical(session:Session=Depends(get_db)):
     cutoff=date.today()-timedelta(days=6)
     rows=session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date<cutoff).order_by(EarningsNewsEvent.earnings_date.desc()).limit(250)).all()
-    return {"events":[unpack(x) for x in rows],"count":len(rows)}
+    events=[unpack(x) for x in rows]
+    known={(x.get("ticker"),x.get("earnings_date")) for x in events}
+    legacy_rows=session.execute(
+        select(EarningsCall,Company,Transcript,SentimentResult)
+        .join(Company,Company.id==EarningsCall.company_id)
+        .outerjoin(Transcript,Transcript.earnings_call_id==EarningsCall.id)
+        .outerjoin(SentimentResult,SentimentResult.transcript_id==Transcript.id)
+        .where(EarningsCall.earnings_date<cutoff)
+        .order_by(EarningsCall.earnings_date.desc()).limit(250)
+    ).all()
+    for call,company,transcript,result in legacy_rows:
+        key=(company.ticker,call.earnings_date.isoformat())
+        if key in known: continue
+        events.append({
+            "ticker":company.ticker,"company":company.company_name,
+            "earnings_date":call.earnings_date.isoformat(),"market_cap_display":"Legacy record",
+            "article_count":0,"analyzed_article_count":0,"articles":[],
+            "analysis_status":"legacy_transcript_archived","legacy":True,
+            "legacy_transcript_id":transcript.id if transcript else None,
+            "legacy_is_demo":bool(transcript and transcript.source_type=="demo_fixture"),
+            "legacy_sentiment":{"label":result.sentiment_label,"score":result.overall_score,"confidence":result.confidence} if result else None,
+            "synthesis":None
+        })
+    events.sort(key=lambda x:x.get("earnings_date",""),reverse=True)
+    return {"events":events,"count":len(events)}
 
 @router.post("/refresh")
 async def refresh(session:Session=Depends(get_db)):
