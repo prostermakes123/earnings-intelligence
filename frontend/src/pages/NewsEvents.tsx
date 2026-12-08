@@ -8,7 +8,7 @@ type Article = {
 };
 export type NewsEvent = {
   ticker: string; company: string; earnings_date: string; market_cap_display: string;
-  expectations?: { eps?: {status:string;actual?:number;estimate?:number}; revenue?: {status:string;actual?:number;estimate?:number}; guidance?: {status:string;note?:string} };
+  expectations?: { eps?: {status:string;actual?:number;estimate?:number}; revenue?: {status:string;actual?:number;estimate?:number}; guidance?: {status:string;actual?:number;estimate?:number;note?:string} };
   article_count: number; analyzed_article_count: number; analysis_status: string; articles: Article[];
   synthesis?: { executive_summary?: string; media_consensus?: string; sentiment_score?: number; confidence?: number; bullish_findings?: string[]; bearish_findings?: string[]; key_risks?: string[]; disagreements?: string[]; coverage_notes?: string; guidance_comparison?: { new_guidance?: string; prior_guidance?: string; analyst_expectations?: string; assessment?: string; evidence?: string } | null };
 };
