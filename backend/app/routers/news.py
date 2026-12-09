@@ -28,6 +28,10 @@ MEGA_CAP_CANDIDATES = {
     "WFC", "PM", "LIN", "DHR", "NOW", "QCOM", "AMD", "TXN", "ABT", "PEP",
     "DIS", "INTU", "AMAT", "GS", "RTX", "SPGI", "BLK", "SCHW", "C", "ISRG",
     "ANET", "TMO", "UBER", "PGR", "LOW", "UNP", "NEE", "HON", "COP", "SYK",
+    # Additional large-cap candidates; live market-cap verification remains mandatory.
+    "TSLA", "ADBE", "PLTR", "PANW", "CRWD", "APP", "INTC", "AMGN", "NVS",
+    "TM", "BABA", "TCEHY", "SHEL", "ARM", "PDD", "SNPS", "KLAC", "MS", "AXP",
+    "BX", "KKR", "CME", "ICE", "MMC", "UPS", "NKE", "T", "MDLZ", "GILD",
     "BKNG", "ELV", "ADP", "VRTX", "TJX", "MU", "LRCX", "ADI", "DE", "BSX",
 }
 _gdelt_lock = asyncio.Lock()
@@ -119,7 +123,10 @@ async def build_event(client,item,today):
     try: profile=await get_json(client,"https://finnhub.io/api/v1/stock/profile2",{"symbol":ticker},headers)
     except Exception as exc: log.info("Profile failed for %s: %s",ticker,exc); return None
     cap=int(float(profile.get("marketCapitalization") or 0)*1_000_000)
-    if cap<=CAP_FLOOR: return None
+    if cap<=CAP_FLOOR:
+        log.info("Market-cap screen excluded %s: Finnhub reports USD %.2fB (minimum is strictly above USD 200B)", ticker, cap/1_000_000_000)
+        return None
+    log.info("Market-cap screen accepted %s: %s, USD %.2fB", ticker, profile.get("name") or ticker, cap/1_000_000_000)
     company=profile.get("name") or ticker
     start=earnings_day+timedelta(days=1); articles=[]
     if start<=today:
@@ -231,4 +238,15 @@ async def refresh(session:Session=Depends(get_db)):
                 events.append(event)
             except Exception: log.exception("Could not process calendar item %s",item.get("symbol"))
         session.commit()
-    return {"events_refreshed":len(events),"events":events,"ai_configured":bool(GEMINI_API_KEY),"message":"Saved. Events automatically appear in Historical after leaving the rolling seven-day window."}
+    return {
+        "events_refreshed":len(events),
+        "calendar_rows":len(calendar_rows),
+        "candidate_rows":len(candidates),
+        "events":events,
+        "ai_configured":bool(GEMINI_API_KEY),
+        "message":(
+            f"Refresh complete: {len(events)} qualifying event(s) from {len(calendar_rows)} calendar rows; "
+            f"{len(candidates)} ticker(s) passed the candidate-universe screen. "
+            "Market cap must be strictly above USD 200B. Events automatically move to Historical after seven days."
+        )
+    }
