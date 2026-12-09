@@ -16,6 +16,20 @@ router = APIRouter(prefix="/api/news", tags=["financial news"])
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 CAP_FLOOR = 200_000_000_000
+
+# Candidate universe for the $200B+ screen. The live Finnhub profile check below
+# remains authoritative, so companies that fall below the threshold are excluded.
+# This avoids requesting a profile for every small-cap ticker in the earnings calendar.
+MEGA_CAP_CANDIDATES = {
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "GOOG", "META", "BRK.B", "BRK-B",
+    "AVGO", "TSM", "LLY", "JPM", "WMT", "XOM", "V", "MA", "ORCL", "COST",
+    "NFLX", "JNJ", "ABBV", "HD", "PG", "BAC", "CVX", "KO", "TMUS", "SAP",
+    "ASML", "NVO", "CRM", "MRK", "GE", "CSCO", "ACN", "IBM", "CAT", "MCD",
+    "WFC", "PM", "LIN", "DHR", "NOW", "QCOM", "AMD", "TXN", "ABT", "PEP",
+    "DIS", "INTU", "AMAT", "GS", "RTX", "SPGI", "BLK", "SCHW", "C", "ISRG",
+    "ANET", "TMO", "UBER", "PGR", "LOW", "UNP", "NEE", "HON", "COP", "SYK",
+    "BKNG", "ELV", "ADP", "VRTX", "TJX", "MU", "LRCX", "ADI", "DE", "BSX",
+}
 _gdelt_lock = asyncio.Lock()
 _gdelt_last_call = 0.0
 
@@ -193,7 +207,19 @@ async def refresh(session:Session=Depends(get_db)):
         except httpx.HTTPStatusError as exc: raise HTTPException(502,f"Finnhub returned HTTP {exc.response.status_code}; check plan access or rate limits.") from exc
         except Exception as exc: raise HTTPException(502,f"Finnhub earnings calendar failed: {exc}") from exc
         events=[]
-        for item in calendar.get("earningsCalendar",[]) if isinstance(calendar,dict) else []:
+        # Screen the calendar locally before making any per-company profile,
+        # news, article-extraction, or Gemini requests.
+        calendar_rows = calendar.get("earningsCalendar", []) if isinstance(calendar, dict) else []
+        candidates = [
+            item for item in calendar_rows
+            if str(item.get("symbol") or "").upper() in MEGA_CAP_CANDIDATES
+            and start.isoformat() <= str(item.get("date") or "")[:10] <= today.isoformat()
+        ]
+        log.info(
+            "Earnings calendar screen: %d total rows, %d $200B+ candidates in the 7-day window",
+            len(calendar_rows), len(candidates)
+        )
+        for item in candidates:
             try:
                 event=await build_event(client,item,today)
                 if not event: continue
