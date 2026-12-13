@@ -7,7 +7,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import Column, Date, DateTime, Integer, String, Text, UniqueConstraint, func, select
 from sqlalchemy.orm import Session
-from ..config import FINNHUB_API_KEY
+from ..config import BENCHMARK_SYMBOL, FINNHUB_API_KEY
+from ..market.provider import fetch_daily
 from ..models import Company, EarningsCall, SentimentResult, Transcript
 from ..db import Base, SessionLocal, get_db
 
@@ -235,7 +236,7 @@ async def build_event(client,item,screen,old):
       "eps_actual":item.get("epsActual"),"eps_estimate":item.get("epsEstimate"),
       "revenue_actual":item.get("revenueActual"),"revenue_estimate":item.get("revenueEstimate"),
       "expectations":{"eps":compare(item.get("epsActual"),item.get("epsEstimate")),"revenue":compare(item.get("revenueActual"),item.get("revenueEstimate")),"guidance":{"status":"not_available_from_calendar","note":"Only guidance explicitly found in accessible post-earnings articles is summarized separately."}},
-      "news_cutoff_utc":cutoff.isoformat(),
+      "news_cutoff_utc":cutoff.isoformat(),"price_reaction":(old or {}).get("price_reaction"),
       **await analyze_and_synthesize(client,ticker,articles,old,prompt)}
 
 async def build_preview(client,item,screen,old):
@@ -316,7 +317,9 @@ def historical(session:Session=Depends(get_db)):
 @router.post("/refresh")
 async def refresh(session:Session=Depends(get_db)):
     today=date.today()
-    return await run_refresh(session,today-timedelta(days=6),today,CAP_FLOOR,EarningsNewsEvent,build_event,"reported")
+    result=await run_refresh(session,today-timedelta(days=6),today,CAP_FLOOR,EarningsNewsEvent,build_event,"reported")
+    result["price_reactions_updated"]=await update_price_reactions(session)
+    return result
 
 @router.get("/upcoming")
 def upcoming(session:Session=Depends(get_db)):
@@ -452,3 +455,50 @@ async def auto_refresh_loop():
         auto_refresh_state["next_run"] = run.isoformat()
         await asyncio.sleep((run - datetime.now(timezone.utc)).total_seconds())
         await run_scheduled_refresh()
+
+REACTION_DAYS = (1, 3, 5)
+
+def price_reaction(closes, earnings_day, hour, benchmark):
+    """Stock move after the announcement, from sorted [(date, close)] lists.
+    Baseline is the last close before the news: the earnings day itself for after-close reports, otherwise the prior
+    trading day (pre-market, intraday and unknown timing all move the stock during the earnings day)."""
+    base_i = sum(1 for d, _ in closes if (d <= earnings_day if hour == "amc" else d < earnings_day)) - 1
+    if base_i < 0: return None
+    base_date, base_close = closes[base_i]
+    bench = dict(benchmark)
+    windows = []
+    for n in REACTION_DAYS:
+        if base_i + n >= len(closes):
+            windows.append({"days": n, "status": "pending"}); continue
+        end_date, close = closes[base_i + n]
+        ret = close / base_close - 1
+        b0, b1 = bench.get(base_date), bench.get(end_date)
+        bret = b1 / b0 - 1 if b0 and b1 else None
+        windows.append({"days": n, "status": "complete", "end_date": end_date.isoformat(), "return": ret,
+                        "benchmark_return": bret, "excess_return": None if bret is None else ret - bret})
+    return {"base_date": base_date.isoformat(), "base_close": base_close, "benchmark": BENCHMARK_SYMBOL, "windows": windows,
+            "complete": all(w["status"] == "complete" for w in windows)}
+
+def final_closes(symbol):
+    """Daily adjusted closes (Yahoo, no key), dropping today's bar until the close because it is still moving."""
+    now = datetime.now(timezone.utc)
+    rows = fetch_daily(symbol, "3mo")
+    # 21:00 UTC is after the 4pm ET close in both standard and daylight time.
+    return [(r["trading_date"], r["close"]) for r in rows if r["trading_date"] < now.date() or now.hour >= 21]
+
+async def update_price_reactions(session):
+    """Fill in price reactions for recent events until all windows are complete, including ones already in Historical."""
+    rows = session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date >= date.today() - timedelta(days=21))).all()
+    pending = [(row, unpack(row)) for row in rows]
+    pending = [(row, p) for row, p in pending if not (p.get("price_reaction") or {}).get("complete")]
+    if not pending: return 0
+    try: benchmark = await asyncio.to_thread(final_closes, BENCHMARK_SYMBOL)
+    except Exception as exc: log.warning("Benchmark prices unavailable: %s", exc); benchmark = []
+    updated = 0
+    for row, payload in pending:
+        try: closes = await asyncio.to_thread(final_closes, row.ticker)
+        except Exception as exc: log.warning("Prices unavailable for %s: %s", row.ticker, exc); continue
+        payload["price_reaction"] = price_reaction(closes, row.earnings_date, payload.get("announcement_hour"), benchmark)
+        row.payload_json = json.dumps(payload, ensure_ascii=False); updated += 1
+    session.commit()
+    return updated

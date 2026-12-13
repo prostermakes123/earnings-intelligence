@@ -7,17 +7,36 @@ type Article = {
   analysis?: { summary?: string; stance?: string; confidence?: number; bullish_points?: string[]; bearish_points?: string[]; key_claims?: string[]; reliability_notes?: string };
 };
 type PreEarnings = { last_refreshed?: string; analyzed_article_count: number; media_consensus?: string; sentiment_score?: number; executive_summary?: string; what_to_watch: string[] };
+type ReactionWindow = { days: number; status: "complete" | "pending"; end_date?: string; return?: number; benchmark_return?: number | null; excess_return?: number | null };
+type PriceReaction = { base_date: string; base_close: number; benchmark: string; windows: ReactionWindow[]; complete: boolean };
+const pct=(v:number)=>`${v>0?"+":""}${(v*100).toFixed(2)}%`;
+const signClass=(v?:number|null)=>v==null?"text-muted":v>0?"text-pos":v<0?"text-neg":"text-muted";
 type AutoRefresh = { enabled: boolean; next_run?: string | null; last_run?: string | null; last_messages: string[] };
 const toneClass=(t?:string)=>t==="bullish"?"text-pos":t==="bearish"?"text-neg":"text-neu";
 const localTime=(iso:string)=>new Date(iso).toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"});
 export type NewsEvent = {
-  ticker: string; company: string; earnings_date: string; market_cap_display: string; preview?: boolean; announcement_hour?: string; pre_earnings?: PreEarnings; legacy?: boolean; legacy_transcript_id?: number | null; legacy_is_demo?: boolean; legacy_sentiment?: {label:string;score:number;confidence:number} | null;
+  ticker: string; company: string; earnings_date: string; market_cap_display: string; preview?: boolean; announcement_hour?: string; pre_earnings?: PreEarnings; price_reaction?: PriceReaction | null; legacy?: boolean; legacy_transcript_id?: number | null; legacy_is_demo?: boolean; legacy_sentiment?: {label:string;score:number;confidence:number} | null;
   expectations?: { eps?: {status:string;actual?:number;estimate?:number}; revenue?: {status:string;actual?:number;estimate?:number}; guidance?: {status:string;actual?:number;estimate?:number;note?:string} };
   article_count: number; analyzed_article_count: number; analysis_status: string; synthesis_stale?: boolean; articles: Article[];
   synthesis?: { executive_summary?: string; media_consensus?: string; sentiment_score?: number; confidence?: number; bullish_findings?: string[]; bearish_findings?: string[]; key_risks?: string[]; disagreements?: string[]; coverage_notes?: string; what_to_watch?: string[]; guidance_comparison?: { new_guidance?: string; prior_guidance?: string; analyst_expectations?: string; assessment?: string; evidence?: string } | null };
 };
 const HOUR_LABEL:Record<string,string>={bmo:" · before market open",amc:" · after market close",dmh:" · during market hours"};
 export function money(value: number | undefined) { return value == null ? "Unavailable" : value.toLocaleString(undefined,{maximumFractionDigits:2}); }
+function PriceReactionPanel({r,tone}:{r:PriceReaction;tone?:string}) {
+  const day1=r.windows.find(w=>w.days===1)?.return;
+  // A >2% move against the coverage's tone is worth calling out: media and market read the report differently.
+  const disagree=day1!=null&&((tone==="bullish"&&day1<=-0.02)||(tone==="bearish"&&day1>=0.02));
+  return <div className="space-y-2 border-b border-line-soft px-4 py-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><div className="text-[10px] font-semibold uppercase tracking-wider text-accent">Stock price reaction</div><div className="text-[10px] text-faint">From the {r.base_date} close of {money(r.base_close)} (last close before the announcement)</div></div>
+    <div className="grid gap-3 sm:grid-cols-3">{r.windows.map(w=><div key={w.days} className="rounded-lg border border-line-soft bg-white/[0.015] p-3">
+      <div className="text-[10px] uppercase tracking-wider text-faint">{w.days} trading day{w.days>1?"s":""} after</div>
+      {w.status==="pending"||w.return==null?<><div className="mt-1 text-[12px] font-semibold text-muted">Pending</div><div className="mt-1 text-[10px] text-faint">Not enough trading days yet</div></>:<>
+        <div className={`num mt-1 text-[12px] font-semibold ${signClass(w.return)}`}>{pct(w.return)}</div>
+        <div className="mt-1 text-[10px] text-faint">{w.excess_return==null?`${r.benchmark} unavailable`:<>vs {r.benchmark} <span className={signClass(w.excess_return)}>{pct(w.excess_return)}</span> ({r.benchmark} {pct(w.benchmark_return!)})</>} · to {w.end_date}</div></>}
+    </div>)}</div>
+    {disagree&&<p className="text-[11px] text-neu">Coverage reads {tone}, but the stock moved {pct(day1!)} the next day: the market and the media are reading this report differently.</p>}
+  </div>;
+}
 function BeforeAfter({pre,post}:{pre:PreEarnings;post?:NewsEvent["synthesis"]}) {
   const shift=pre.sentiment_score!=null&&post?.sentiment_score!=null?post.sentiment_score-pre.sentiment_score:null;
   const box=(label:string,body:React.ReactNode,note?:string,cls="")=><div className="rounded-lg border border-line-soft bg-white/[0.015] p-3"><div className="text-[10px] uppercase tracking-wider text-faint">{label}</div><div className={`mt-1 text-[12px] font-semibold capitalize ${cls}`}>{body}</div>{note&&<div className="mt-1 text-[10px] text-faint">{note}</div>}</div>;
@@ -46,6 +65,7 @@ export function EventCard({event}:{event:NewsEvent}) {
     <div className="grid gap-3 border-b border-line-soft px-4 py-3 sm:grid-cols-3">
       {(["eps","revenue","guidance"] as const).map(key=>{const v=event.expectations?.[key];return <div key={key} className="rounded-lg border border-line-soft bg-white/[0.015] p-3"><div className="text-[10px] uppercase tracking-wider text-faint">{key==="eps"?(event.preview?"EPS consensus":"EPS vs consensus"):key==="revenue"?(event.preview?"Revenue consensus":"Revenue vs consensus"):(event.preview?"Guidance expectations":"Forward guidance")}</div><div className={`mt-1 text-[12px] font-semibold ${v?.status==="beat"?"text-pos":v?.status==="miss"?"text-neg":"text-muted"}`}>{v?.status==="upcoming"?(v.estimate==null?"No consensus available":money(v.estimate)):v?.status==="unavailable"?"Unavailable":v?.status==="not_available_from_calendar"?(s?.guidance_comparison?.assessment??"Not found in sources"):(v?.status??"Unavailable")}</div>{key!=="guidance"&&v?.status==="upcoming"&&<div className="mt-1 text-[10px] text-faint">Not reported yet</div>}{key!=="guidance"&&v&&v.status!=="upcoming"&&<div className="mt-1 text-[10px] text-faint">Actual {money(v.actual)} · Est. {money(v.estimate)}</div>}{key==="guidance"&&s?.guidance_comparison&&<div className="mt-1 text-[10px] leading-relaxed text-muted">{[s.guidance_comparison.new_guidance,s.guidance_comparison.prior_guidance,s.guidance_comparison.analyst_expectations].filter(Boolean).join(" · ")}</div>}</div>})}
     </div>
+    {event.price_reaction&&!event.preview&&<PriceReactionPanel r={event.price_reaction} tone={s?.media_consensus}/>}
     {event.pre_earnings&&!event.preview&&<BeforeAfter pre={event.pre_earnings} post={s}/>}
     {event.legacy?<div className="space-y-2 px-4 py-4"><div className="text-[11px] font-semibold text-accent">Preserved legacy transcript analysis</div><p className="text-[11px] leading-relaxed text-muted">This record was carried over from the previous transcript-based system. It has not been converted into article sentiment.</p>{event.legacy_sentiment&&<p className="text-[11px] text-ink">Previous transcript sentiment: <b>{event.legacy_sentiment.label}</b> · score {event.legacy_sentiment.score.toFixed(2)} · confidence {Math.round(event.legacy_sentiment.confidence*100)}% {event.legacy_is_demo?"· DEMO fixture":""}</p>}{event.legacy_transcript_id&&<a href={`/results/${event.legacy_transcript_id}`} className="inline-flex text-[11px] font-medium text-accent hover:underline">Open archived transcript analysis ↗</a>}</div>:s?<div className="space-y-3 px-4 py-4">
       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-accent"><Sparkles size={13}/> {event.preview?"AI pre-earnings synthesis":"AI cross-article synthesis"} <span className={`ml-auto normal-case ${tone}`}>{s.media_consensus??"Unrated"} media tone {s.sentiment_score==null?"":`· ${s.sentiment_score.toFixed(2)}`}</span></div>

@@ -184,3 +184,18 @@ def test_failed_resynthesis_keeps_previous_synthesis(monkeypatch):
     assert result["articles"][0]["url"] == "u1"               # analyzed article kept its slot despite 8 newer ones
     assert result["synthesis"] == {"media_consensus": "bullish"} and result["synthesis_stale"]
     assert result["synthesized_urls"] == ["u1"]               # mismatch with current articles => retried next refresh
+
+
+def test_price_reaction_uses_close_before_the_news():
+    d = lambda day: date(2026, 12, day)
+    closes = [(d(8), 100.0), (d(9), 100.0), (d(10), 110.0), (d(11), 99.0), (d(14), 121.0)]
+    spy = [(d(8), 50.0), (d(9), 50.0), (d(10), 51.0), (d(11), 51.0), (d(14), 52.0)]
+    amc = news.price_reaction(closes, d(9), "amc", spy)          # reported after the Dec 9 close
+    assert amc["base_date"] == "2026-12-09" and not amc["complete"]
+    one = amc["windows"][0]
+    assert one["end_date"] == "2026-12-10" and round(one["return"], 4) == 0.10
+    assert round(one["excess_return"], 4) == 0.08                 # 10% stock vs 2% SPY
+    assert amc["windows"][2]["status"] == "pending"               # 5 trading days not elapsed yet
+    bmo = news.price_reaction(closes, d(10), "bmo", spy)          # pre-market: Dec 10 move is the reaction
+    assert bmo["base_date"] == "2026-12-09" and round(bmo["windows"][0]["return"], 4) == 0.10
+    assert news.price_reaction(closes, d(1), "amc", spy) is None  # no close before the report
