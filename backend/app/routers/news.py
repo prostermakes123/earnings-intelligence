@@ -14,7 +14,7 @@ from ..db import Base, get_db
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/news", tags=["financial news"])
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 CAP_FLOOR = 200_000_000_000
 
 FINNHUB_MIN_INTERVAL = 1.05  # free plan allows 60 calls/minute
@@ -102,9 +102,10 @@ async def get_json(client, url, params=None, headers=None):
 async def gemini(client, prompt):
     if not GEMINI_API_KEY: return None
     url=f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    response=await client.post(url,params={"key":GEMINI_API_KEY},json={
+    response=await client.post(url,headers={"x-goog-api-key":GEMINI_API_KEY},json={  # header, not ?key=, so the key never appears in logged error URLs
         "contents":[{"parts":[{"text":prompt}]}],
-        "generationConfig":{"responseMimeType":"application/json","temperature":0.2}})
+        "generationConfig":{"responseMimeType":"application/json","temperature":0.2}},
+        timeout=120)  # multi-article synthesis routinely exceeds the client's 20s default
     response.raise_for_status()
     return json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
 
@@ -120,7 +121,7 @@ async def read_article(client, article):
         if len(body)>=500 and GEMINI_API_KEY:
             prompt=f"""Analyze ONLY this article about {article['company']} ({article['ticker']}). Return JSON keys summary, stance (bullish|bearish|mixed|neutral), confidence (0-1), bullish_points[], bearish_points[], key_claims[], management_quotes[] (direct quotes only), journalist_interpretation[], guidance_evidence (object with new_guidance, prior_guidance, analyst_expectations, assessment, direct_evidence; use null unless explicitly stated), reliability_notes. Do not invent facts. Headline: {article['headline']} Publisher: {article['source']} Text: {body}"""
             try: article["analysis"]=await gemini(client,prompt)
-            except Exception as exc: log.warning("Article AI failed: %s",exc); article["analysis_error"]="AI analysis unavailable"
+            except Exception as exc: log.warning("Article AI failed: %r",exc); article["analysis_error"]="AI analysis unavailable"
         return article
     except Exception as exc:
         log.info("Article extraction failed: %s",exc); article["text_access"]="metadata_only"; return article
@@ -179,7 +180,7 @@ async def build_event(client,item,screen,old):
         evidence=[{"publisher":a["source"],"headline":a["headline"],"analysis":a["analysis"]} for a in usable]
         try:
             synthesis=await gemini(client,f"""Synthesize post-earnings coverage for {company} ({ticker}). Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Separate media sentiment from financial surprise. Use only evidence. JSON keys: executive_summary, media_consensus (bullish|bearish|mixed|neutral), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[], bearish_findings[], key_risks[], disagreements[], guidance_comparison (object with new_guidance, prior_guidance, analyst_expectations, assessment, evidence; use null when sources do not explicitly provide them), coverage_notes. Evidence: {json.dumps(evidence)}""")
-        except Exception as exc: log.warning("Synthesis failed for %s: %s",ticker,exc)
+        except Exception as exc: log.warning("Synthesis failed for %s: %r",ticker,exc)
     return {"ticker":ticker,"company":company,"earnings_date":earnings_day.isoformat(),"market_cap":cap,
       "market_cap_display":("USD "+str(round(cap/1e12,2))+"T") if cap>=1e12 else ("USD "+str(round(cap/1e9))+"B"),
       "eps_actual":item.get("epsActual"),"eps_estimate":item.get("epsEstimate"),
