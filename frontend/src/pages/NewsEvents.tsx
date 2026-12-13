@@ -43,20 +43,42 @@ export function EventCard({event}:{event:NewsEvent}) {
     </div>
   </article>;
 }
+type Screen = { ticker: string; company: string; market_cap: number; currency: string; reason?: string };
+type RefreshResult = {
+  message: string; calendar_rows: number; tickers_screened: number; profile_requests: number;
+  accepted_count: number; rejected_count: number; unverified_count: number; events_refreshed: number;
+  accepted: Screen[]; unverified: Screen[]; rejected: Screen[]; failed: {ticker:string;error:string}[];
+};
+const capText=(s:Screen)=>s.market_cap?`${s.currency} ${(s.market_cap/1e9).toFixed(1)}B`:"no cap";
+function RefreshSummary({r}:{r:RefreshResult}) {
+  const stats:[string,number][]=[["Calendar rows",r.calendar_rows],["Companies screened",r.tickers_screened],["Above USD 200B",r.accepted_count],["At or below",r.rejected_count],["Unverified",r.unverified_count]];
+  return <div className="panel space-y-2 p-3">
+    <div className="text-[10px] font-semibold uppercase tracking-wider text-accent">Last refresh</div>
+    <p className="text-[11px] leading-relaxed text-ink">{r.message}</p>
+    <div className="flex flex-wrap gap-x-5 gap-y-1 text-[10px] text-muted">{stats.map(([k,v])=><span key={k}>{k} <b className="num text-ink">{v}</b></span>)}<span>Live profile lookups <b className="num text-ink">{r.profile_requests}</b> (rest cached)</span></div>
+    {r.accepted.length>0&&<p className="text-[10px] text-muted"><b className="text-pos">Qualified:</b> {r.accepted.map(s=>`${s.ticker} (${capText(s)})`).join(" · ")}</p>}
+    {r.rejected.length>0&&<p className="text-[10px] text-muted"><b className="text-ink">Largest excluded:</b> {r.rejected.slice(0,5).map(s=>`${s.ticker} (${capText(s)})`).join(" · ")}</p>}
+    {r.unverified.length>0&&<p className="text-[10px] text-neu"><b>Could not verify:</b> {r.unverified.map(s=>`${s.ticker} — ${s.reason}`).join(" · ")}</p>}
+    {r.failed.length>0&&<p className="text-[10px] text-neg"><b>News collection failed:</b> {r.failed.map(f=>`${f.ticker} — ${f.error}`).join(" · ")}</p>}
+  </div>;
+}
 export function NewsEventsPage({historical=false}:{historical?:boolean}) {
+  const [lastRefresh,setLastRefresh]=useState<RefreshResult|null>(null);
   const [events,setEvents]=useState<NewsEvent[]>([]);
   const [loading,setLoading]=useState(true);
   const [refreshing,setRefreshing]=useState(false);
   const [error,setError]=useState("");
   const [status,setStatus]=useState<{finnhub_configured:boolean;gemini_configured:boolean}|null>(null);
   async function load(){setLoading(true);setError("");try{const [data,st]=await Promise.all([api.get<{events:NewsEvent[]}>(historical?"/news/historical":"/news/dashboard"),api.get<typeof status>("/news/status")]);setEvents(data.events??[]);setStatus(st);}catch(e){setError(e instanceof Error?e.message:"Could not load earnings news.");}finally{setLoading(false);}}
-  async function refresh(){setRefreshing(true);setError("");try{await api.post("/news/refresh");await load();}catch(e){setError(e instanceof Error?e.message:"Refresh failed.");}finally{setRefreshing(false);}}
+  async function refresh(){setRefreshing(true);setError("");try{setLastRefresh(await api.post<RefreshResult>("/news/refresh"));await load();}catch(e){setError(e instanceof Error?e.message:"Refresh failed.");}finally{setRefreshing(false);}}
   useEffect(()=>{void load();},[historical]);
   return <div className="space-y-5 animate-fade-up">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">{historical?"Archived earnings":"Post-earnings news monitor"}</div><h1 className="mt-1 text-[24px] font-semibold tracking-tight text-ink">{historical?"Historical earnings":"Earnings intelligence"}</h1><p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-muted">{historical?"Past earnings events and their saved article coverage and AI reports.":"Mega-cap companies above USD 200B that reported in the rolling last seven days. Coverage is restricted to articles published after the announcement."}</p></div>{!historical&&<button onClick={()=>void refresh()} disabled={refreshing} className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-3 text-[12px] font-semibold text-[#04120c] disabled:opacity-60"><RefreshCw size={13} className={refreshing?"animate-spin":""}/>{refreshing?"Refreshing…":"Refresh earnings & news"}</button>}</div>
     {!historical&&<div className="grid gap-3 sm:grid-cols-2"><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Finnhub data feed</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.finnhub_configured?"Connected":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Earnings calendar, market capitalization, EPS/revenue actuals and estimates, company news.</div></div><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Gemini article analyst</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.gemini_configured?"Configured":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Article-level analysis and cross-publisher synthesis. No synthetic AI results are shown.</div></div></div>}
     {error&&<div className="rounded-lg border border-neg/30 bg-neg/5 px-3 py-3 text-[11px] text-neg">{error}</div>}
-    {loading?<div className="panel p-8 text-center text-[12px] text-muted">Loading earnings events…</div>:events.length?<div className="space-y-3">{events.map((event)=><EventCard key={event.ticker+event.earnings_date} event={event}/>)}</div>:<div className="panel p-8 text-center"><div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white/[0.03] text-faint">{historical?<Archive size={18}/>:<Activity size={18}/>}</div><h2 className="mt-3 text-[14px] font-semibold text-ink">{historical?"No historical events yet":"No earnings events loaded"}</h2><p className="mx-auto mt-1 max-w-lg text-[11px] leading-relaxed text-muted">{historical?"Once events age out of the seven-day dashboard window, they will appear here automatically.":"Configure your Finnhub key, then select Refresh earnings & news. Only real earnings events and verified article sources will be stored."}</p></div>}
+    {refreshing&&<div className="panel p-3 text-[11px] text-muted">Screening every company in the earnings calendar against live Finnhub market caps. The first refresh can take a few minutes (Finnhub allows 60 requests per minute); later refreshes use cached market caps.</div>}
+    {!historical&&!refreshing&&lastRefresh&&<RefreshSummary r={lastRefresh}/>}
+    {loading?<div className="panel p-8 text-center text-[12px] text-muted">Loading earnings events…</div>:events.length?<div className="space-y-3">{events.map((event)=><EventCard key={event.ticker+event.earnings_date} event={event}/>)}</div>:<div className="panel p-8 text-center"><div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white/[0.03] text-faint">{historical?<Archive size={18}/>:<Activity size={18}/>}</div><h2 className="mt-3 text-[14px] font-semibold text-ink">{historical?"No historical events yet":lastRefresh?"No qualifying companies this week":"No earnings events loaded"}</h2><p className="mx-auto mt-1 max-w-lg text-[11px] leading-relaxed text-muted">{historical?"Once events age out of the seven-day dashboard window, they will appear here automatically.":lastRefresh?"The refresh completed, but no company that reported in the last seven days has a verified market cap above USD 200B. See the screening summary above.":"Configure your Finnhub key, then select Refresh earnings & news. Only real earnings events and verified article sources will be stored."}</p></div>}
     <p className="text-[10px] leading-relaxed text-faint">Data availability depends on provider plan limits. Article text may be inaccessible or paywalled; those records are labelled metadata-only or limited and are not represented as full-text AI analysis. This is research software, not investment advice.</p>
   </div>;
 }

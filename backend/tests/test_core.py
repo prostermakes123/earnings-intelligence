@@ -72,3 +72,64 @@ def test_backtest_stats_apply_round_trip_cost():
     assert stats["win_rate"] == 0.5
     assert stats["ci95_low"] < stats["mean_return"] < stats["ci95_high"]
     assert stats["max_drawdown"] <= 0
+
+
+# --- Post-earnings news: market-cap screening and article cutoff -------------
+import asyncio
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.db import Base
+from app.routers import news
+
+
+def test_classify_market_cap_is_strictly_above_floor_and_usd_only():
+    assert news.classify_market_cap(200_000_000_001, "USD")[0] == "accepted"
+    assert news.classify_market_cap(200_000_000_000, "USD")[0] == "rejected"
+    assert news.classify_market_cap(0, "USD")[0] == "unverified"
+    assert news.classify_market_cap(900_000_000_000, "DKK")[0] == "unverified"
+    assert news.classify_market_cap(4_000_000_000, "EUR")[0] == "rejected"
+
+
+def test_cache_ttl_is_short_near_the_floor():
+    now = datetime(2026, 12, 12)
+    three_days_ago = now - timedelta(days=3)
+    assert news.cache_is_fresh(5_000_000_000, three_days_ago, now)          # small cap: 7-day TTL
+    assert not news.cache_is_fresh(150_000_000_000, three_days_ago, now)    # near floor: 1-day TTL
+    assert not news.cache_is_fresh(0, three_days_ago, now)                  # unknown: 1-day TTL
+
+
+def test_announcement_cutoff_uses_release_hour():
+    day = date(2026, 12, 3)
+    assert news.announcement_cutoff(day, "amc") == datetime(2026, 12, 3, 21, tzinfo=timezone.utc)
+    assert news.announcement_cutoff(day, "bmo") == datetime(2026, 12, 3, 12, tzinfo=timezone.utc)
+    assert news.announcement_cutoff(day, "") == datetime(2026, 12, 4, tzinfo=timezone.utc)
+
+
+def test_screen_market_caps_checks_every_ticker_once_then_uses_cache(monkeypatch):
+    profiles = {
+        "CRM": {"name": "Salesforce", "marketCapitalization": 250_000, "currency": "USD"},
+        "SKIL": {"name": "Skillsoft", "marketCapitalization": 150, "currency": "USD"},
+        "NOPE": {},
+    }
+    calls = []
+
+    async def fake_finnhub(client, path, params):
+        calls.append(params["symbol"])
+        return profiles[params["symbol"]]
+
+    monkeypatch.setattr(news, "finnhub", fake_finnhub)
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=[news.MarketCapCache.__table__])
+    with Session(engine) as session:
+        results, requests = asyncio.run(news.screen_market_caps(None, session, ["CRM", "NOPE", "SKIL"]))
+        session.commit()
+        assert requests == 3
+        assert {t: r["status"] for t, r in results.items()} == {"CRM": "accepted", "SKIL": "rejected", "NOPE": "unverified"}
+        # Second run within the TTL: everything comes from the cache.
+        results, requests = asyncio.run(news.screen_market_caps(None, session, ["CRM", "NOPE", "SKIL"]))
+        assert requests == 0
+        assert results["CRM"]["source"] == "cache"
+    assert calls == ["CRM", "NOPE", "SKIL"]
