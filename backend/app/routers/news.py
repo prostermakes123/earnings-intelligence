@@ -15,7 +15,9 @@ from ..db import Base, SessionLocal, get_db
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/news", tags=["financial news"])
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")  # cross-article synthesis: one call per company
+# Per-article analysis is up to 8 calls per company, so it uses the lighter model, which has its own quota.
+GEMINI_ARTICLE_MODEL = os.getenv("GEMINI_ARTICLE_MODEL", "gemini-3.5-flash-lite")
 CAP_FLOOR = 200_000_000_000
 UPCOMING_CAP_FLOOR = 300_000_000_000  # Future Earnings section
 UPCOMING_WINDOW_DAYS = 7
@@ -25,7 +27,7 @@ _finnhub_lock = asyncio.Lock()
 _finnhub_last_call = 0.0
 _gdelt_lock = asyncio.Lock()
 _gdelt_last_call = 0.0
-_gemini_paused_until = 0.0
+_gemini_paused_until = {}  # model -> monotonic time its quota pause ends
 _refresh_lock = asyncio.Lock()
 
 AUTO_REFRESH_ENABLED = os.getenv("ECI_AUTO_REFRESH", "1") != "0"
@@ -119,11 +121,13 @@ def clean_html(raw):
 async def get_json(client, url, params=None, headers=None):
     response=await client.get(url,params=params,headers=headers); response.raise_for_status(); return response.json()
 
-async def gemini(client, prompt):
+def gemini_paused(model):
+    return time.monotonic() < _gemini_paused_until.get(model, 0)
+
+async def gemini(client, prompt, model=GEMINI_MODEL):
     if not GEMINI_API_KEY: return None
-    url=f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    global _gemini_paused_until
-    if time.monotonic()<_gemini_paused_until: raise RuntimeError("Gemini rate limit reached; skipped until the quota recovers")
+    url=f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    if gemini_paused(model): raise RuntimeError(f"{model} rate limit reached; skipped until the quota recovers")
     for attempt in range(3):
         response=await client.post(url,headers={"x-goog-api-key":GEMINI_API_KEY},json={  # header, not ?key=, so the key never appears in logged error URLs
             "contents":[{"parts":[{"text":prompt}]}],
@@ -135,8 +139,8 @@ async def gemini(client, prompt):
         log.info("Gemini HTTP %d, retrying in %.0fs",response.status_code,wait); await asyncio.sleep(wait)
     if response.status_code==429:
         # Quota still exhausted after retries: stop hammering it, so a refresh finishes quickly. Completed analyses are kept and the rest run next refresh.
-        _gemini_paused_until=time.monotonic()+300
-        log.warning("Gemini quota exhausted; pausing Gemini calls for 5 minutes")
+        _gemini_paused_until[model]=time.monotonic()+300
+        log.warning("%s quota exhausted; pausing it for 5 minutes",model)
     response.raise_for_status()
     return json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
 
@@ -151,7 +155,7 @@ async def read_article(client, article):
         article["text_access"]="full_text_extracted" if len(body)>=500 else "limited_or_paywalled"
         if len(body)>=500 and GEMINI_API_KEY:
             prompt=f"""Analyze ONLY this article about {article['company']} ({article['ticker']}). Return JSON keys summary, stance (bullish|bearish|mixed|neutral), confidence (0-1), bullish_points[], bearish_points[], key_claims[], management_quotes[] (direct quotes only), journalist_interpretation[], guidance_evidence (object with new_guidance, prior_guidance, analyst_expectations, assessment, direct_evidence; use null unless explicitly stated), reliability_notes. Do not invent facts. Headline: {article['headline']} Publisher: {article['source']} Text: {body}"""
-            try: article["analysis"]=await gemini(client,prompt)
+            try: article["analysis"]=await gemini(client,prompt,GEMINI_ARTICLE_MODEL); article["analysis_model"]=GEMINI_ARTICLE_MODEL
             except Exception as exc: log.warning("Article AI failed: %r",exc); article["analysis_error"]="AI analysis unavailable"
         return article
     except Exception as exc:
@@ -203,18 +207,20 @@ async def analyze_and_synthesize(client,ticker,articles,old,synthesis_prompt):
         else: analyzed.append(await read_article(client,a))
     usable=[a for a in analyzed if a.get("analysis")]
     synthesized_urls=sorted(a["url"] for a in usable)
-    synthesis=None
-    if old and old.get("synthesis") and old.get("synthesized_urls")==synthesized_urls:
+    synthesis=None; synthesis_model=(old or {}).get("synthesis_model",GEMINI_MODEL)  # payloads from before the split used GEMINI_MODEL
+    # Reuse when nothing changed, unless it was a fallback synthesis that the main model can now redo.
+    if old and old.get("synthesis") and old.get("synthesized_urls")==synthesized_urls and (synthesis_model==GEMINI_MODEL or gemini_paused(GEMINI_MODEL)):
         synthesis=old["synthesis"]
         log.info("%s: reused %d article analyses and the existing synthesis (no new Gemini calls needed)",ticker,reused)
     elif usable and GEMINI_API_KEY:
         evidence=[{"publisher":a["source"],"headline":a["headline"],"analysis":a["analysis"]} for a in usable]
-        try: synthesis=await gemini(client,f"{synthesis_prompt} Evidence: {json.dumps(evidence)}")
-        except Exception as exc: log.warning("Synthesis failed for %s: %r",ticker,exc)
+        for model in dict.fromkeys((GEMINI_MODEL,GEMINI_ARTICLE_MODEL)):  # fall back to the lighter model's separate quota
+            try: synthesis=await gemini(client,f"{synthesis_prompt} Evidence: {json.dumps(evidence)}",model); synthesis_model=model; break
+            except Exception as exc: log.warning("Synthesis with %s failed for %s: %r",model,ticker,exc)
         if synthesis is None and old and old.get("synthesis"):
             # Keep the last good synthesis instead of erasing it; its old URL list makes the next refresh retry.
             synthesis=old["synthesis"]; synthesized_urls=old.get("synthesized_urls",[]); stale=True
-    return {"articles":analyzed,"article_count":len(analyzed),"analyzed_article_count":len(usable),"synthesis":synthesis,"synthesis_stale":stale,
+    return {"articles":analyzed,"article_count":len(analyzed),"analyzed_article_count":len(usable),"synthesis":synthesis,"synthesis_stale":stale,"synthesis_model":synthesis_model if synthesis else None,"synthesis_fallback":bool(synthesis) and synthesis_model!=GEMINI_MODEL,
       "synthesized_urls":synthesized_urls if synthesis else [],
       "analysis_status":"analyzed" if synthesis else ("articles_found" if analyzed else "awaiting_articles"),
       "ai_configured":bool(GEMINI_API_KEY),"last_refreshed":datetime.now(timezone.utc).isoformat()}
@@ -276,7 +282,7 @@ def attach_previews(session,events):
 
 @router.get("/status")
 def status():
-    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"market_cap_floor":CAP_FLOOR,"upcoming_market_cap_floor":UPCOMING_CAP_FLOOR,"window_days":7,"upcoming_window_days":UPCOMING_WINDOW_DAYS,"article_policy":"Only post-announcement articles are included.","auto_refresh":auto_refresh_state}
+    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"gemini_article_model":GEMINI_ARTICLE_MODEL,"market_cap_floor":CAP_FLOOR,"upcoming_market_cap_floor":UPCOMING_CAP_FLOOR,"window_days":7,"upcoming_window_days":UPCOMING_WINDOW_DAYS,"article_policy":"Only post-announcement articles are included.","auto_refresh":auto_refresh_state}
 
 @router.get("/dashboard")
 def dashboard(session:Session=Depends(get_db)):
@@ -380,7 +386,8 @@ async def _run_refresh(session,start,today,floor,table,builder,verb):
     message=(f"Screened {len(screens)} companies that {verb} between {start.isoformat()} and {today.isoformat()} "
              f"({len(calendar_rows)} calendar rows): {counts['accepted']} above {floor_label}, {counts['rejected']} at or below, "
              f"{counts['unverified']} could not be verified. {len(events)} event(s) refreshed.")
-    if time.monotonic()<_gemini_paused_until: message+=" Gemini rate limit reached, so some articles were not analyzed; refresh again later to finish them (completed analyses are kept)."
+    if gemini_paused(GEMINI_ARTICLE_MODEL): message+=f" Gemini rate limit reached ({GEMINI_ARTICLE_MODEL}), so some articles were not analyzed; they complete on a later refresh (finished work is kept)."
+    elif gemini_paused(GEMINI_MODEL): message+=f" {GEMINI_MODEL} quota is used up, so new syntheses were written by {GEMINI_ARTICLE_MODEL} and will be redone with {GEMINI_MODEL} on a later refresh."
     if failed: message+=f" {len(failed)} qualifying event(s) failed during news collection: "+", ".join(x["ticker"] for x in failed)+"."
     return {
         "message":message,

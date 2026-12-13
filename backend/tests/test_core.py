@@ -171,7 +171,7 @@ def test_failed_resynthesis_keeps_previous_synthesis(monkeypatch):
         article["analysis"] = {"summary": "new"}
         return article
 
-    async def failing_gemini(client, prompt):
+    async def failing_gemini(client, prompt, model=None):
         raise RuntimeError("quota")
 
     monkeypatch.setattr(news, "read_article", fake_read)
@@ -199,3 +199,22 @@ def test_price_reaction_uses_close_before_the_news():
     bmo = news.price_reaction(closes, d(10), "bmo", spy)          # pre-market: Dec 10 move is the reaction
     assert bmo["base_date"] == "2026-12-09" and round(bmo["windows"][0]["return"], 4) == 0.10
     assert news.price_reaction(closes, d(1), "amc", spy) is None  # no close before the report
+
+
+def test_synthesis_falls_back_to_article_model_when_main_quota_is_out(monkeypatch):
+    calls = []
+
+    async def gemini(client, prompt, model=None):
+        calls.append(model)
+        if model == news.GEMINI_MODEL: raise RuntimeError("429")
+        return {"media_consensus": "mixed"}
+
+    monkeypatch.setattr(news, "gemini", gemini)
+    monkeypatch.setattr(news, "GEMINI_API_KEY", "set")
+    analyzed = {"url": "u1", "source": "A", "headline": "h", "analysis": {"summary": "x"}}
+    old = {"articles": [analyzed]}
+    result = asyncio.run(news.analyze_and_synthesize(None, "ORCL", [dict(analyzed)], old, "prompt"))
+    assert calls == [news.GEMINI_MODEL, news.GEMINI_ARTICLE_MODEL]
+    assert result["synthesis"] == {"media_consensus": "mixed"}
+    assert result["synthesis_model"] == news.GEMINI_ARTICLE_MODEL and not result["synthesis_stale"]
+    assert result["synthesis_fallback"]
