@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Archive,
+  CalendarClock,
   BarChart3,
   Bell,
   ChevronsUpDown,
@@ -26,6 +27,7 @@ const NAV_GROUPS = [
     label: "Overview",
     items: [
       { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+      { to: "/future", label: "Future Earnings", icon: CalendarClock },
       { to: "/historical", label: "Historical", icon: Archive },
       { to: "/companies", label: "Companies", icon: Gauge },
       { to: "/watchlist", label: "Watchlist", icon: Star },

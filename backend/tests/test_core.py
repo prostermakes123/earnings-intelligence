@@ -133,3 +133,8 @@ def test_screen_market_caps_checks_every_ticker_once_then_uses_cache(monkeypatch
         assert requests == 0
         assert results["CRM"]["source"] == "cache"
     assert calls == ["CRM", "NOPE", "SKIL"]
+
+
+def test_upcoming_floor_is_300b():
+    assert news.classify_market_cap(250_000_000_000, "USD", news.UPCOMING_CAP_FLOOR) == ("rejected", "at or below USD 300B")
+    assert news.classify_market_cap(300_000_000_001, "USD", news.UPCOMING_CAP_FLOOR)[0] == "accepted"

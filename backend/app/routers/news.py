@@ -16,12 +16,15 @@ router = APIRouter(prefix="/api/news", tags=["financial news"])
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 CAP_FLOOR = 200_000_000_000
+UPCOMING_CAP_FLOOR = 300_000_000_000  # Future Earnings section
+UPCOMING_WINDOW_DAYS = 7
 
 FINNHUB_MIN_INTERVAL = 1.05  # free plan allows 60 calls/minute
 _finnhub_lock = asyncio.Lock()
 _finnhub_last_call = 0.0
 _gdelt_lock = asyncio.Lock()
 _gdelt_last_call = 0.0
+_gemini_paused_until = 0.0
 
 class MarketCapCache(Base):
     """Every calendar ticker's market cap from Finnhub's profile endpoint, so each one costs one profile request per cache period instead of one per refresh."""
@@ -40,16 +43,17 @@ def cache_is_fresh(market_cap, checked_at, now):
     ttl = timedelta(days=7) if 0 < market_cap < CAP_FLOOR // 2 else timedelta(days=1)
     return now - checked_at < ttl
 
-def classify_market_cap(market_cap, currency):
+def classify_market_cap(market_cap, currency, floor=CAP_FLOOR):
     """Return (status, reason). Only a USD market cap strictly above the floor is accepted."""
+    label=f"USD {floor // 1_000_000_000}B"
     if not market_cap: return "unverified", "Finnhub profile has no market capitalization"
     # shortcut: non-USD caps are not converted (unit semantics unverified); surfaced as unverified instead of silently dropped. Add FX conversion if any show up.
     if currency != "USD":
         # No listing currency is worth 2+ USD except a few Gulf dinars, so half the floor or less is safely below it.
-        if market_cap * 2 <= CAP_FLOOR: return "rejected", f"far below USD 200B even allowing for {currency} conversion"
+        if market_cap * 2 <= floor: return "rejected", f"far below {label} even allowing for {currency} conversion"
         return "unverified", f"market cap reported in {currency or 'unknown currency'}, not USD"
-    if market_cap > CAP_FLOOR: return "accepted", ""
-    return "rejected", "at or below USD 200B"
+    if market_cap > floor: return "accepted", ""
+    return "rejected", f"at or below {label}"
 
 def announcement_cutoff(day, hour):
     """Earliest UTC time an article counts as post-announcement. Finnhub `hour` is bmo, amc, dmh or empty."""
@@ -67,9 +71,7 @@ async def finnhub(client, path, params):
         _finnhub_last_call = time.monotonic()
     return await get_json(client, f"https://finnhub.io/api/v1{path}", params, {"X-Finnhub-Token": FINNHUB_API_KEY})
 
-class EarningsNewsEvent(Base):
-    __tablename__ = "earnings_news_events"
-    __table_args__ = (UniqueConstraint("ticker", "earnings_date", name="uq_news_event_ticker_date"),)
+class EventColumns:
     id = Column(Integer, primary_key=True)
     ticker = Column(String(16), nullable=False, index=True)
     company_name = Column(String(255), nullable=False)
@@ -77,6 +79,15 @@ class EarningsNewsEvent(Base):
     market_cap = Column(Integer, nullable=False, default=0)
     payload_json = Column(Text, nullable=False, default="{}")
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+
+class EarningsNewsEvent(EventColumns, Base):
+    __tablename__ = "earnings_news_events"
+    __table_args__ = (UniqueConstraint("ticker", "earnings_date", name="uq_news_event_ticker_date"),)
+
+class UpcomingEarningsEvent(EventColumns, Base):
+    """Pre-earnings coverage for a scheduled report. Kept separate so it never collides with the post-earnings record for the same date."""
+    __tablename__ = "upcoming_earnings_events"
+    __table_args__ = (UniqueConstraint("ticker", "earnings_date", name="uq_upcoming_event_ticker_date"),)
 
 class Extractor(HTMLParser):
     def __init__(self):
@@ -102,10 +113,21 @@ async def get_json(client, url, params=None, headers=None):
 async def gemini(client, prompt):
     if not GEMINI_API_KEY: return None
     url=f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    response=await client.post(url,headers={"x-goog-api-key":GEMINI_API_KEY},json={  # header, not ?key=, so the key never appears in logged error URLs
-        "contents":[{"parts":[{"text":prompt}]}],
-        "generationConfig":{"responseMimeType":"application/json","temperature":0.2}},
-        timeout=120)  # multi-article synthesis routinely exceeds the client's 20s default
+    global _gemini_paused_until
+    if time.monotonic()<_gemini_paused_until: raise RuntimeError("Gemini rate limit reached; skipped until the quota recovers")
+    for attempt in range(3):
+        response=await client.post(url,headers={"x-goog-api-key":GEMINI_API_KEY},json={  # header, not ?key=, so the key never appears in logged error URLs
+            "contents":[{"parts":[{"text":prompt}]}],
+            "generationConfig":{"responseMimeType":"application/json","temperature":0.2}},
+            timeout=120)  # multi-article synthesis routinely exceeds the client's 20s default
+        # 429 = per-minute quota, 503 = model overloaded: both clear within a minute, so back off and retry.
+        if response.status_code not in (429,503) or attempt==2: break
+        wait=min(float(response.headers.get("retry-after") or 15*2**attempt),60)
+        log.info("Gemini HTTP %d, retrying in %.0fs",response.status_code,wait); await asyncio.sleep(wait)
+    if response.status_code==429:
+        # Quota still exhausted after retries: stop hammering it, so a refresh finishes quickly. Completed analyses are kept and the rest run next refresh.
+        _gemini_paused_until=time.monotonic()+300
+        log.warning("Gemini quota exhausted; pausing Gemini calls for 5 minutes")
     response.raise_for_status()
     return json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
 
@@ -145,29 +167,28 @@ def compare(actual,estimate):
         return {"status":"beat" if a>e else "miss" if a<e else "inline","actual":a,"estimate":e}
     except (ValueError,TypeError): return {"status":"unavailable","actual":actual,"estimate":estimate}
 
-async def build_event(client,item,screen,old):
-    """`screen` is the verified market-cap result for this ticker; `old` is the previously stored payload (or None), whose Gemini results are reused."""
-    ticker=screen["ticker"]; company=screen["company"]; cap=screen["market_cap"]
-    earnings_day=date.fromisoformat(str(item.get("date"))[:10])
-    hour=str(item.get("hour") or "").lower()
-    cutoff=announcement_cutoff(earnings_day,hour)
-    now=datetime.now(timezone.utc); articles=[]
-    if cutoff<=now:
-        try:
-            rows=await finnhub(client,"/company-news",{"symbol":ticker,"from":cutoff.date().isoformat(),"to":now.date().isoformat()})
-            for x in rows if isinstance(rows,list) else []:
-                published=datetime.fromtimestamp(int(x.get("datetime",0)),timezone.utc) if x.get("datetime") else None
-                if published and published>=cutoff:
-                    articles.append({"headline":x.get("headline",""),"source":x.get("source","Finnhub"),"url":x.get("url",""),"published_at":published.isoformat(),"summary":x.get("summary",""),"provider":"Finnhub","company":company,"ticker":ticker})
-        except Exception as exc: log.warning("Finnhub news unavailable for %s: %s",ticker,exc)
-        if len(articles)<3: articles += await gdelt_articles(client,ticker,company,cutoff,now)
+async def collect_articles(client,ticker,company,start,end):
+    """Deduplicated articles published in [start, end), Finnhub first, GDELT when Finnhub is thin. Capped at 8."""
+    articles=[]
+    try:
+        rows=await finnhub(client,"/company-news",{"symbol":ticker,"from":start.date().isoformat(),"to":end.date().isoformat()})
+        for x in rows if isinstance(rows,list) else []:
+            published=datetime.fromtimestamp(int(x.get("datetime",0)),timezone.utc) if x.get("datetime") else None
+            if published and start<=published<end:
+                articles.append({"headline":x.get("headline",""),"source":x.get("source","Finnhub"),"url":x.get("url",""),"published_at":published.isoformat(),"summary":x.get("summary",""),"provider":"Finnhub","company":company,"ticker":ticker})
+    except Exception as exc: log.warning("Finnhub news unavailable for %s: %s",ticker,exc)
+    if len(articles)<3: articles += await gdelt_articles(client,ticker,company,start,end)
     unique={}
     for a in articles:
         key=(re.sub(r"\W+","",a.get("headline","").lower()) or a.get("url","").split("?")[0].rstrip("/"))
         if key: unique.setdefault(key,a)
+    return list(unique.values())[:8]
+
+async def analyze_and_synthesize(client,ticker,articles,old,synthesis_prompt):
+    """Gemini per-article analysis plus one synthesis, reusing `old` payload results whenever the inputs are unchanged."""
     previous={a["url"]:a for a in (old or {}).get("articles",[]) if a.get("url") and a.get("analysis")}
     analyzed=[]; reused=0
-    for a in list(unique.values())[:8]:
+    for a in articles:
         if a.get("url") in previous: analyzed.append(previous[a["url"]]); reused+=1
         else: analyzed.append(await read_article(client,a))
     usable=[a for a in analyzed if a.get("analysis")]
@@ -178,19 +199,44 @@ async def build_event(client,item,screen,old):
         log.info("%s: reused %d article analyses and the existing synthesis (no new Gemini calls needed)",ticker,reused)
     elif usable and GEMINI_API_KEY:
         evidence=[{"publisher":a["source"],"headline":a["headline"],"analysis":a["analysis"]} for a in usable]
-        try:
-            synthesis=await gemini(client,f"""Synthesize post-earnings coverage for {company} ({ticker}). Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Separate media sentiment from financial surprise. Use only evidence. JSON keys: executive_summary, media_consensus (bullish|bearish|mixed|neutral), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[], bearish_findings[], key_risks[], disagreements[], guidance_comparison (object with new_guidance, prior_guidance, analyst_expectations, assessment, evidence; use null when sources do not explicitly provide them), coverage_notes. Evidence: {json.dumps(evidence)}""")
+        try: synthesis=await gemini(client,f"{synthesis_prompt} Evidence: {json.dumps(evidence)}")
         except Exception as exc: log.warning("Synthesis failed for %s: %r",ticker,exc)
-    return {"ticker":ticker,"company":company,"earnings_date":earnings_day.isoformat(),"market_cap":cap,
-      "market_cap_display":("USD "+str(round(cap/1e12,2))+"T") if cap>=1e12 else ("USD "+str(round(cap/1e9))+"B"),
-      "eps_actual":item.get("epsActual"),"eps_estimate":item.get("epsEstimate"),
-      "revenue_actual":item.get("revenueActual"),"revenue_estimate":item.get("revenueEstimate"),
-      "expectations":{"eps":compare(item.get("epsActual"),item.get("epsEstimate")),"revenue":compare(item.get("revenueActual"),item.get("revenueEstimate")),"guidance":{"status":"not_available_from_calendar","note":"Only guidance explicitly found in accessible post-earnings articles is summarized separately."}},
-      "announcement_hour":hour or "unknown","news_cutoff_utc":cutoff.isoformat(),
-      "articles":analyzed,"article_count":len(analyzed),"analyzed_article_count":len(usable),"synthesis":synthesis,
+    return {"articles":analyzed,"article_count":len(analyzed),"analyzed_article_count":len(usable),"synthesis":synthesis,
       "synthesized_urls":synthesized_urls if synthesis else [],
       "analysis_status":"analyzed" if synthesis else ("articles_found" if analyzed else "awaiting_articles"),
       "ai_configured":bool(GEMINI_API_KEY),"last_refreshed":datetime.now(timezone.utc).isoformat()}
+
+def event_header(item,screen):
+    cap=screen["market_cap"]; hour=str(item.get("hour") or "").lower()
+    return {"ticker":screen["ticker"],"company":screen["company"],"earnings_date":str(item["date"])[:10],"market_cap":cap,
+      "market_cap_display":("USD "+str(round(cap/1e12,2))+"T") if cap>=1e12 else ("USD "+str(round(cap/1e9))+"B"),
+      "announcement_hour":hour or "unknown"}
+
+async def build_event(client,item,screen,old):
+    """`screen` is the verified market-cap result for this ticker; `old` is the previously stored payload (or None), whose Gemini results are reused."""
+    ticker=screen["ticker"]; company=screen["company"]
+    cutoff=announcement_cutoff(date.fromisoformat(str(item["date"])[:10]),str(item.get("hour") or "").lower())
+    now=datetime.now(timezone.utc)
+    articles=await collect_articles(client,ticker,company,cutoff,now) if cutoff<=now else []
+    prompt=f"""Synthesize post-earnings coverage for {company} ({ticker}). Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Separate media sentiment from financial surprise. Use only evidence. JSON keys: executive_summary, media_consensus (bullish|bearish|mixed|neutral), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[], bearish_findings[], key_risks[], disagreements[], guidance_comparison (object with new_guidance, prior_guidance, analyst_expectations, assessment, evidence; use null when sources do not explicitly provide them), coverage_notes."""
+    return {**event_header(item,screen),
+      "eps_actual":item.get("epsActual"),"eps_estimate":item.get("epsEstimate"),
+      "revenue_actual":item.get("revenueActual"),"revenue_estimate":item.get("revenueEstimate"),
+      "expectations":{"eps":compare(item.get("epsActual"),item.get("epsEstimate")),"revenue":compare(item.get("revenueActual"),item.get("revenueEstimate")),"guidance":{"status":"not_available_from_calendar","note":"Only guidance explicitly found in accessible post-earnings articles is summarized separately."}},
+      "news_cutoff_utc":cutoff.isoformat(),
+      **await analyze_and_synthesize(client,ticker,articles,old,prompt)}
+
+async def build_preview(client,item,screen,old):
+    """Pre-earnings coverage from the last 7 days for a scheduled report. Nothing here is a result: the company has not reported."""
+    ticker=screen["ticker"]; company=screen["company"]; report_day=str(item["date"])[:10]
+    now=datetime.now(timezone.utc); start=now-timedelta(days=7)
+    articles=await collect_articles(client,ticker,company,start,now)
+    prompt=f"""Synthesize PRE-earnings coverage for {company} ({ticker}), which is scheduled to report on {report_day} and has NOT reported yet. Never state or imply actual results. Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Use only evidence. JSON keys: executive_summary (the setup going into the report), media_consensus (bullish|bearish|mixed|neutral: tone of coverage ahead of the report), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[] (bull case), bearish_findings[] (bear case), key_risks[], disagreements[], what_to_watch[] (metrics and topics coverage says will matter), guidance_comparison (object with prior_guidance, analyst_expectations, assessment, evidence: what coverage expects for guidance; null when sources do not explicitly provide them), coverage_notes."""
+    return {**event_header(item,screen),"preview":True,
+      "eps_estimate":item.get("epsEstimate"),"revenue_estimate":item.get("revenueEstimate"),
+      "expectations":{"eps":{"status":"upcoming","estimate":item.get("epsEstimate")},"revenue":{"status":"upcoming","estimate":item.get("revenueEstimate")},"guidance":{"status":"not_available_from_calendar"}},
+      "news_window_utc":[start.isoformat(),now.isoformat()],
+      **await analyze_and_synthesize(client,ticker,articles,old,prompt)}
 
 def unpack(row):
     try: return json.loads(row.payload_json)
@@ -198,7 +244,7 @@ def unpack(row):
 
 @router.get("/status")
 def status():
-    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"market_cap_floor":CAP_FLOOR,"window_days":7,"article_policy":"Only post-announcement articles are included."}
+    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"market_cap_floor":CAP_FLOOR,"upcoming_market_cap_floor":UPCOMING_CAP_FLOOR,"window_days":7,"upcoming_window_days":UPCOMING_WINDOW_DAYS,"article_policy":"Only post-announcement articles are included."}
 
 @router.get("/dashboard")
 def dashboard(session:Session=Depends(get_db)):
@@ -238,8 +284,24 @@ def historical(session:Session=Depends(get_db)):
 
 @router.post("/refresh")
 async def refresh(session:Session=Depends(get_db)):
+    today=date.today()
+    return await run_refresh(session,today-timedelta(days=6),today,CAP_FLOOR,EarningsNewsEvent,build_event,"reported")
+
+@router.get("/upcoming")
+def upcoming(session:Session=Depends(get_db)):
+    start=date.today()+timedelta(days=1); end=date.today()+timedelta(days=UPCOMING_WINDOW_DAYS)
+    rows=session.scalars(select(UpcomingEarningsEvent).where(UpcomingEarningsEvent.earnings_date>=start,UpcomingEarningsEvent.earnings_date<=end).order_by(UpcomingEarningsEvent.earnings_date)).all()
+    return {"events":[unpack(x) for x in rows],"count":len(rows),"window_start":start.isoformat(),"window_end":end.isoformat()}
+
+@router.post("/upcoming/refresh")
+async def refresh_upcoming(session:Session=Depends(get_db)):
+    today=date.today()
+    return await run_refresh(session,today+timedelta(days=1),today+timedelta(days=UPCOMING_WINDOW_DAYS),UPCOMING_CAP_FLOOR,UpcomingEarningsEvent,build_preview,"report")
+
+async def run_refresh(session,start,today,floor,table,builder,verb):
+    """Screen the calendar window [start, today] by market cap, then build and upsert one `table` row per qualifying report."""
     if not FINNHUB_API_KEY: raise HTTPException(503,"Add FINNHUB_API_KEY to backend/.env, then restart the backend.")
-    today=date.today(); start=today-timedelta(days=6)
+    floor_label=f"USD {floor // 1_000_000_000}B"
     async with httpx.AsyncClient(timeout=20) as client:
         try:
             calendar=await finnhub(client,"/calendar/earnings",{"from":start.isoformat(),"to":today.isoformat()})
@@ -250,7 +312,7 @@ async def refresh(session:Session=Depends(get_db)):
             item for item in calendar_rows
             if item.get("symbol") and start.isoformat() <= str(item.get("date") or "")[:10] <= today.isoformat()
         ]
-        screens, profile_requests = await screen_market_caps(client, session, sorted({str(x["symbol"]).upper() for x in window_rows}))
+        screens, profile_requests = await screen_market_caps(client, session, sorted({str(x["symbol"]).upper() for x in window_rows}), floor)
         session.commit()  # keep the market-cap cache even if news collection fails below
         counts = {s: sum(1 for x in screens.values() if x["status"] == s) for s in ("accepted", "rejected", "unverified")}
         log.info(
@@ -264,12 +326,12 @@ async def refresh(session:Session=Depends(get_db)):
             if screen["status"]!="accepted": continue
             try:
                 event_day=date.fromisoformat(str(item["date"])[:10])
-                row=session.scalar(select(EarningsNewsEvent).where(EarningsNewsEvent.ticker==screen["ticker"],EarningsNewsEvent.earnings_date==event_day))
-                event=await build_event(client,item,screen,unpack(row) if row else None)
+                row=session.scalar(select(table).where(table.ticker==screen["ticker"],table.earnings_date==event_day))
+                event=await builder(client,item,screen,unpack(row) if row else None)
                 payload=json.dumps(event,ensure_ascii=False)
                 if row:
                     row.company_name=event["company"]; row.market_cap=event["market_cap"]; row.payload_json=payload; row.updated_at=datetime.now(timezone.utc)
-                else: session.add(EarningsNewsEvent(ticker=event["ticker"],company_name=event["company"],earnings_date=event_day,market_cap=event["market_cap"],payload_json=payload))
+                else: session.add(table(ticker=event["ticker"],company_name=event["company"],earnings_date=event_day,market_cap=event["market_cap"],payload_json=payload))
                 session.commit()
                 events.append(event)
             except Exception as exc:
@@ -277,9 +339,10 @@ async def refresh(session:Session=Depends(get_db)):
                 log.exception("Could not process calendar item %s",screen["ticker"])
     accepted=[x for x in screens.values() if x["status"]=="accepted"]
     unverified=[x for x in screens.values() if x["status"]=="unverified"]
-    message=(f"Screened {len(screens)} companies that reported between {start.isoformat()} and {today.isoformat()} "
-             f"({len(calendar_rows)} calendar rows): {counts['accepted']} above USD 200B, {counts['rejected']} at or below, "
+    message=(f"Screened {len(screens)} companies that {verb} between {start.isoformat()} and {today.isoformat()} "
+             f"({len(calendar_rows)} calendar rows): {counts['accepted']} above {floor_label}, {counts['rejected']} at or below, "
              f"{counts['unverified']} could not be verified. {len(events)} event(s) refreshed.")
+    if time.monotonic()<_gemini_paused_until: message+=" Gemini rate limit reached, so some articles were not analyzed; refresh again later to finish them (completed analyses are kept)."
     if failed: message+=f" {len(failed)} qualifying event(s) failed during news collection: "+", ".join(x["ticker"] for x in failed)+"."
     return {
         "message":message,
@@ -288,10 +351,10 @@ async def refresh(session:Session=Depends(get_db)):
         "profile_requests":profile_requests,"accepted_count":counts["accepted"],"rejected_count":counts["rejected"],"unverified_count":counts["unverified"],
         "accepted":accepted,"unverified":unverified,
         "rejected":sorted((x for x in screens.values() if x["status"]=="rejected"),key=lambda x:-x["market_cap"]),
-        "events_refreshed":len(events),"failed":failed,"ai_configured":bool(GEMINI_API_KEY),
+        "events_refreshed":len(events),"failed":failed,"ai_configured":bool(GEMINI_API_KEY),"market_cap_floor":floor,
     }
 
-async def screen_market_caps(client, session, tickers):
+async def screen_market_caps(client, session, tickers, floor=CAP_FLOOR):
     """Check every ticker's market cap, from the cache when fresh, otherwise from Finnhub's profile. Returns ({ticker: result}, live request count)."""
     now=utc_now_naive()
     cached={c.ticker:c for c in session.scalars(select(MarketCapCache).where(MarketCapCache.ticker.in_(tickers)))} if tickers else {}
@@ -310,7 +373,7 @@ async def screen_market_caps(client, session, tickers):
             row.market_cap=int(float(profile.get("marketCapitalization") or 0)*1_000_000)  # Finnhub reports millions
             row.currency=str(profile.get("currency") or "").upper()
             row.checked_at=now
-        status,reason=classify_market_cap(row.market_cap,row.currency)
+        status,reason=classify_market_cap(row.market_cap,row.currency,floor)
         log.info("Market-cap screen %s %s (%s): %s %.2fB via %s%s",status.upper(),ticker,row.company_name,row.currency or "?",row.market_cap/1e9,source,f" — {reason}" if reason else "")
         results[ticker]={"ticker":ticker,"company":row.company_name,"market_cap":row.market_cap,"currency":row.currency,"status":status,"reason":reason,"source":source}
     return results,requests

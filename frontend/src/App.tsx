@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import Historical from "./pages/Historical";
+import FutureEarnings from "./pages/FutureEarnings";
 import Companies from "./pages/Companies";
 import CompanyProfile from "./pages/CompanyProfile";
 import Analyzer from "./pages/Analyzer";
@@ -21,6 +22,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route path="future" element={<FutureEarnings />} />
         <Route path="historical" element={<Historical />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:ticker" element={<CompanyProfile />} />
