@@ -5,11 +5,11 @@ from html.parser import HTMLParser
 from urllib.parse import urlparse
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import Column, Date, DateTime, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy import Column, Date, DateTime, Integer, String, Text, UniqueConstraint, func, select
 from sqlalchemy.orm import Session
 from ..config import FINNHUB_API_KEY
 from ..models import Company, EarningsCall, SentimentResult, Transcript
-from ..db import Base, get_db
+from ..db import Base, SessionLocal, get_db
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/news", tags=["financial news"])
@@ -25,6 +25,14 @@ _finnhub_last_call = 0.0
 _gdelt_lock = asyncio.Lock()
 _gdelt_last_call = 0.0
 _gemini_paused_until = 0.0
+_refresh_lock = asyncio.Lock()
+
+AUTO_REFRESH_ENABLED = os.getenv("ECI_AUTO_REFRESH", "1") != "0"
+# Fixed UTC hours because Windows Python ships no time-zone database: 12:00 UTC is 7-8am ET (after pre-market
+# reports) and 23:00 UTC is 6-7pm ET (after after-close reports), in both standard and daylight time.
+AUTO_REFRESH_HOURS_UTC = sorted({int(h) for h in os.getenv("ECI_AUTO_REFRESH_HOURS_UTC", "12,23").split(",")})
+AUTO_REFRESH_STALE_AFTER = timedelta(hours=6)
+auto_refresh_state = {"enabled": AUTO_REFRESH_ENABLED, "hours_utc": AUTO_REFRESH_HOURS_UTC, "next_run": None, "last_run": None, "last_messages": []}
 
 class MarketCapCache(Base):
     """Every calendar ticker's market cap from Finnhub's profile endpoint, so each one costs one profile request per cache period instead of one per refresh."""
@@ -168,7 +176,7 @@ def compare(actual,estimate):
     except (ValueError,TypeError): return {"status":"unavailable","actual":actual,"estimate":estimate}
 
 async def collect_articles(client,ticker,company,start,end):
-    """Deduplicated articles published in [start, end), Finnhub first, GDELT when Finnhub is thin. Capped at 8."""
+    """Deduplicated articles published in [start, end), Finnhub first, GDELT when Finnhub is thin."""
     articles=[]
     try:
         rows=await finnhub(client,"/company-news",{"symbol":ticker,"from":start.date().isoformat(),"to":end.date().isoformat()})
@@ -182,13 +190,14 @@ async def collect_articles(client,ticker,company,start,end):
     for a in articles:
         key=(re.sub(r"\W+","",a.get("headline","").lower()) or a.get("url","").split("?")[0].rstrip("/"))
         if key: unique.setdefault(key,a)
-    return list(unique.values())[:8]
+    return list(unique.values())
 
 async def analyze_and_synthesize(client,ticker,articles,old,synthesis_prompt):
     """Gemini per-article analysis plus one synthesis, reusing `old` payload results whenever the inputs are unchanged."""
     previous={a["url"]:a for a in (old or {}).get("articles",[]) if a.get("url") and a.get("analysis")}
-    analyzed=[]; reused=0
-    for a in articles:
+    analyzed=[]; reused=0; stale=False
+    # Already-analyzed articles keep their slots, so a newer article cannot push them out and force fresh Gemini calls.
+    for a in sorted(articles,key=lambda a:a.get("url") not in previous)[:8]:
         if a.get("url") in previous: analyzed.append(previous[a["url"]]); reused+=1
         else: analyzed.append(await read_article(client,a))
     usable=[a for a in analyzed if a.get("analysis")]
@@ -201,7 +210,10 @@ async def analyze_and_synthesize(client,ticker,articles,old,synthesis_prompt):
         evidence=[{"publisher":a["source"],"headline":a["headline"],"analysis":a["analysis"]} for a in usable]
         try: synthesis=await gemini(client,f"{synthesis_prompt} Evidence: {json.dumps(evidence)}")
         except Exception as exc: log.warning("Synthesis failed for %s: %r",ticker,exc)
-    return {"articles":analyzed,"article_count":len(analyzed),"analyzed_article_count":len(usable),"synthesis":synthesis,
+        if synthesis is None and old and old.get("synthesis"):
+            # Keep the last good synthesis instead of erasing it; its old URL list makes the next refresh retry.
+            synthesis=old["synthesis"]; synthesized_urls=old.get("synthesized_urls",[]); stale=True
+    return {"articles":analyzed,"article_count":len(analyzed),"analyzed_article_count":len(usable),"synthesis":synthesis,"synthesis_stale":stale,
       "synthesized_urls":synthesized_urls if synthesis else [],
       "analysis_status":"analyzed" if synthesis else ("articles_found" if analyzed else "awaiting_articles"),
       "ai_configured":bool(GEMINI_API_KEY),"last_refreshed":datetime.now(timezone.utc).isoformat()}
@@ -242,21 +254,40 @@ def unpack(row):
     try: return json.loads(row.payload_json)
     except Exception: return {}
 
+def attach_previews(session,events):
+    """Add `pre_earnings` to each post-earnings event: the Future Earnings preview of the same report
+    (same ticker, nearest date within 3 days, because calendars sometimes move a report date)."""
+    tickers={e["ticker"] for e in events if not e.get("legacy")}
+    if not tickers: return events
+    previews={}
+    for row in session.scalars(select(UpcomingEarningsEvent).where(UpcomingEarningsEvent.ticker.in_(tickers))):
+        previews.setdefault(row.ticker,[]).append(row)
+    for e in events:
+        day=date.fromisoformat(e["earnings_date"])
+        near=[r for r in previews.get(e.get("ticker"),[]) if abs((r.earnings_date-day).days)<=3]
+        if not near: continue
+        p=unpack(min(near,key=lambda r:abs((r.earnings_date-day).days)))
+        s=p.get("synthesis") or {}
+        e["pre_earnings"]={"last_refreshed":p.get("last_refreshed"),"analyzed_article_count":p.get("analyzed_article_count",0),
+            "media_consensus":s.get("media_consensus"),"sentiment_score":s.get("sentiment_score"),
+            "executive_summary":s.get("executive_summary"),"what_to_watch":s.get("what_to_watch") or []}
+    return events
+
 @router.get("/status")
 def status():
-    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"market_cap_floor":CAP_FLOOR,"upcoming_market_cap_floor":UPCOMING_CAP_FLOOR,"window_days":7,"upcoming_window_days":UPCOMING_WINDOW_DAYS,"article_policy":"Only post-announcement articles are included."}
+    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"market_cap_floor":CAP_FLOOR,"upcoming_market_cap_floor":UPCOMING_CAP_FLOOR,"window_days":7,"upcoming_window_days":UPCOMING_WINDOW_DAYS,"article_policy":"Only post-announcement articles are included.","auto_refresh":auto_refresh_state}
 
 @router.get("/dashboard")
 def dashboard(session:Session=Depends(get_db)):
     cutoff=date.today()-timedelta(days=6)
     rows=session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date>=cutoff).order_by(EarningsNewsEvent.earnings_date.desc())).all()
-    return {"events":[unpack(x) for x in rows],"count":len(rows),"window_start":cutoff.isoformat(),"window_end":date.today().isoformat(),"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY)}
+    return {"events":attach_previews(session,[unpack(x) for x in rows]),"count":len(rows),"window_start":cutoff.isoformat(),"window_end":date.today().isoformat(),"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY)}
 
 @router.get("/historical")
 def historical(session:Session=Depends(get_db)):
     cutoff=date.today()-timedelta(days=6)
     rows=session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date<cutoff).order_by(EarningsNewsEvent.earnings_date.desc()).limit(250)).all()
-    events=[unpack(x) for x in rows]
+    events=attach_previews(session,[unpack(x) for x in rows])
     known={(x.get("ticker"),x.get("earnings_date")) for x in events}
     legacy_rows=session.execute(
         select(EarningsCall,Company,Transcript,SentimentResult)
@@ -298,7 +329,11 @@ async def refresh_upcoming(session:Session=Depends(get_db)):
     today=date.today()
     return await run_refresh(session,today+timedelta(days=1),today+timedelta(days=UPCOMING_WINDOW_DAYS),UPCOMING_CAP_FLOOR,UpcomingEarningsEvent,build_preview,"report")
 
-async def run_refresh(session,start,today,floor,table,builder,verb):
+async def run_refresh(*args):
+    async with _refresh_lock:  # manual and scheduled refreshes must never upsert the same rows at the same time
+        return await _run_refresh(*args)
+
+async def _run_refresh(session,start,today,floor,table,builder,verb):
     """Screen the calendar window [start, today] by market cap, then build and upsert one `table` row per qualifying report."""
     if not FINNHUB_API_KEY: raise HTTPException(503,"Add FINNHUB_API_KEY to backend/.env, then restart the backend.")
     floor_label=f"USD {floor // 1_000_000_000}B"
@@ -377,3 +412,43 @@ async def screen_market_caps(client, session, tickers, floor=CAP_FLOOR):
         log.info("Market-cap screen %s %s (%s): %s %.2fB via %s%s",status.upper(),ticker,row.company_name,row.currency or "?",row.market_cap/1e9,source,f" — {reason}" if reason else "")
         results[ticker]={"ticker":ticker,"company":row.company_name,"market_cap":row.market_cap,"currency":row.currency,"status":status,"reason":reason,"source":source}
     return results,requests
+
+def next_run_after(now, hours_utc):
+    """Next scheduled refresh strictly after `now` (aware UTC)."""
+    for days in (0, 1):
+        for hour in hours_utc:
+            run = (now + timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0)
+            if run > now: return run
+
+def last_refresh_time(session):
+    """Newest stored refresh of either section (naive UTC), or None if nothing is stored yet."""
+    times = [session.scalar(select(func.max(t.updated_at))) for t in (EarningsNewsEvent, UpcomingEarningsEvent)]
+    return max((t for t in times if t), default=None)
+
+async def run_scheduled_refresh():
+    messages = []
+    for name, endpoint in (("Dashboard", refresh), ("Future earnings", refresh_upcoming)):
+        try:
+            with SessionLocal() as session: result = await endpoint(session)
+            messages.append(f"{name}: {result['message']}")
+        except Exception as exc:
+            log.exception("Scheduled %s refresh failed", name)
+            messages.append(f"{name}: failed: {getattr(exc, 'detail', exc)}")
+    auto_refresh_state.update(last_run=datetime.now(timezone.utc).isoformat(), last_messages=messages)
+    log.info("Scheduled refresh finished: %s", " | ".join(messages))
+
+async def auto_refresh_loop():
+    """Refresh both sections at AUTO_REFRESH_HOURS_UTC while the backend runs. Started from app startup."""
+    if not AUTO_REFRESH_ENABLED or not FINNHUB_API_KEY:
+        auto_refresh_state["enabled"] = False; return
+    await asyncio.sleep(30)  # let startup finish first
+    with SessionLocal() as session: last = last_refresh_time(session)
+    # Catch up a run missed while the machine was off, but not on every restart (that would spend Gemini quota).
+    if last is None or utc_now_naive() - last > AUTO_REFRESH_STALE_AFTER:
+        log.info("Auto-refresh: stored data is stale (last refresh %s); running catch-up refresh", last)
+        await run_scheduled_refresh()
+    while True:
+        run = next_run_after(datetime.now(timezone.utc), AUTO_REFRESH_HOURS_UTC)
+        auto_refresh_state["next_run"] = run.isoformat()
+        await asyncio.sleep((run - datetime.now(timezone.utc)).total_seconds())
+        await run_scheduled_refresh()

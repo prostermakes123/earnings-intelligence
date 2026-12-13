@@ -6,14 +6,32 @@ type Article = {
   headline: string; source: string; url: string; published_at?: string; text_access?: string;
   analysis?: { summary?: string; stance?: string; confidence?: number; bullish_points?: string[]; bearish_points?: string[]; key_claims?: string[]; reliability_notes?: string };
 };
+type PreEarnings = { last_refreshed?: string; analyzed_article_count: number; media_consensus?: string; sentiment_score?: number; executive_summary?: string; what_to_watch: string[] };
+type AutoRefresh = { enabled: boolean; next_run?: string | null; last_run?: string | null; last_messages: string[] };
+const toneClass=(t?:string)=>t==="bullish"?"text-pos":t==="bearish"?"text-neg":"text-neu";
+const localTime=(iso:string)=>new Date(iso).toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"});
 export type NewsEvent = {
-  ticker: string; company: string; earnings_date: string; market_cap_display: string; preview?: boolean; announcement_hour?: string; legacy?: boolean; legacy_transcript_id?: number | null; legacy_is_demo?: boolean; legacy_sentiment?: {label:string;score:number;confidence:number} | null;
+  ticker: string; company: string; earnings_date: string; market_cap_display: string; preview?: boolean; announcement_hour?: string; pre_earnings?: PreEarnings; legacy?: boolean; legacy_transcript_id?: number | null; legacy_is_demo?: boolean; legacy_sentiment?: {label:string;score:number;confidence:number} | null;
   expectations?: { eps?: {status:string;actual?:number;estimate?:number}; revenue?: {status:string;actual?:number;estimate?:number}; guidance?: {status:string;actual?:number;estimate?:number;note?:string} };
-  article_count: number; analyzed_article_count: number; analysis_status: string; articles: Article[];
+  article_count: number; analyzed_article_count: number; analysis_status: string; synthesis_stale?: boolean; articles: Article[];
   synthesis?: { executive_summary?: string; media_consensus?: string; sentiment_score?: number; confidence?: number; bullish_findings?: string[]; bearish_findings?: string[]; key_risks?: string[]; disagreements?: string[]; coverage_notes?: string; what_to_watch?: string[]; guidance_comparison?: { new_guidance?: string; prior_guidance?: string; analyst_expectations?: string; assessment?: string; evidence?: string } | null };
 };
 const HOUR_LABEL:Record<string,string>={bmo:" · before market open",amc:" · after market close",dmh:" · during market hours"};
 export function money(value: number | undefined) { return value == null ? "Unavailable" : value.toLocaleString(undefined,{maximumFractionDigits:2}); }
+function BeforeAfter({pre,post}:{pre:PreEarnings;post?:NewsEvent["synthesis"]}) {
+  const shift=pre.sentiment_score!=null&&post?.sentiment_score!=null?post.sentiment_score-pre.sentiment_score:null;
+  const box=(label:string,body:React.ReactNode,note?:string,cls="")=><div className="rounded-lg border border-line-soft bg-white/[0.015] p-3"><div className="text-[10px] uppercase tracking-wider text-faint">{label}</div><div className={`mt-1 text-[12px] font-semibold capitalize ${cls}`}>{body}</div>{note&&<div className="mt-1 text-[10px] text-faint">{note}</div>}</div>;
+  const tone=(t?:string,v?:number)=>t?`${t}${v==null?"":` · ${v.toFixed(2)}`}`:"Not analyzed";
+  return <div className="space-y-2 border-b border-line-soft px-4 py-3">
+    <div className="text-[10px] font-semibold uppercase tracking-wider text-accent">Before vs after the report</div>
+    <div className="grid gap-3 sm:grid-cols-3">
+      {box("Pre-earnings coverage",tone(pre.media_consensus,pre.sentiment_score),pre.last_refreshed?`As of ${pre.last_refreshed.slice(0,10)} · ${pre.analyzed_article_count} articles analyzed`:undefined,toneClass(pre.media_consensus))}
+      {box("Post-earnings coverage",tone(post?.media_consensus,post?.sentiment_score),undefined,toneClass(post?.media_consensus))}
+      {box("Sentiment shift",shift==null?"Not available":`${shift>0?"+":""}${shift.toFixed(2)}`,shift==null?"Needs an AI synthesis before and after.":Math.abs(shift)<0.1?"Tone held roughly steady":shift>0?"Coverage turned more positive":"Coverage turned more negative",shift==null||Math.abs(shift)<0.1?"text-muted":shift>0?"text-pos":"text-neg")}
+    </div>
+    {pre.what_to_watch.length>0&&<p className="text-[11px] leading-relaxed text-muted"><b className="text-ink">What pre-earnings coverage said to watch:</b> {pre.what_to_watch.join(" · ")}</p>}
+  </div>;
+}
 export function EventCard({event}:{event:NewsEvent}) {
   const s=event.synthesis;
   const tone=s?.media_consensus==="bullish"?"text-pos":s?.media_consensus==="bearish"?"text-neg":"text-neu";
@@ -28,6 +46,7 @@ export function EventCard({event}:{event:NewsEvent}) {
     <div className="grid gap-3 border-b border-line-soft px-4 py-3 sm:grid-cols-3">
       {(["eps","revenue","guidance"] as const).map(key=>{const v=event.expectations?.[key];return <div key={key} className="rounded-lg border border-line-soft bg-white/[0.015] p-3"><div className="text-[10px] uppercase tracking-wider text-faint">{key==="eps"?(event.preview?"EPS consensus":"EPS vs consensus"):key==="revenue"?(event.preview?"Revenue consensus":"Revenue vs consensus"):(event.preview?"Guidance expectations":"Forward guidance")}</div><div className={`mt-1 text-[12px] font-semibold ${v?.status==="beat"?"text-pos":v?.status==="miss"?"text-neg":"text-muted"}`}>{v?.status==="upcoming"?(v.estimate==null?"No consensus available":money(v.estimate)):v?.status==="unavailable"?"Unavailable":v?.status==="not_available_from_calendar"?(s?.guidance_comparison?.assessment??"Not found in sources"):(v?.status??"Unavailable")}</div>{key!=="guidance"&&v?.status==="upcoming"&&<div className="mt-1 text-[10px] text-faint">Not reported yet</div>}{key!=="guidance"&&v&&v.status!=="upcoming"&&<div className="mt-1 text-[10px] text-faint">Actual {money(v.actual)} · Est. {money(v.estimate)}</div>}{key==="guidance"&&s?.guidance_comparison&&<div className="mt-1 text-[10px] leading-relaxed text-muted">{[s.guidance_comparison.new_guidance,s.guidance_comparison.prior_guidance,s.guidance_comparison.analyst_expectations].filter(Boolean).join(" · ")}</div>}</div>})}
     </div>
+    {event.pre_earnings&&!event.preview&&<BeforeAfter pre={event.pre_earnings} post={s}/>}
     {event.legacy?<div className="space-y-2 px-4 py-4"><div className="text-[11px] font-semibold text-accent">Preserved legacy transcript analysis</div><p className="text-[11px] leading-relaxed text-muted">This record was carried over from the previous transcript-based system. It has not been converted into article sentiment.</p>{event.legacy_sentiment&&<p className="text-[11px] text-ink">Previous transcript sentiment: <b>{event.legacy_sentiment.label}</b> · score {event.legacy_sentiment.score.toFixed(2)} · confidence {Math.round(event.legacy_sentiment.confidence*100)}% {event.legacy_is_demo?"· DEMO fixture":""}</p>}{event.legacy_transcript_id&&<a href={`/results/${event.legacy_transcript_id}`} className="inline-flex text-[11px] font-medium text-accent hover:underline">Open archived transcript analysis ↗</a>}</div>:s?<div className="space-y-3 px-4 py-4">
       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-accent"><Sparkles size={13}/> {event.preview?"AI pre-earnings synthesis":"AI cross-article synthesis"} <span className={`ml-auto normal-case ${tone}`}>{s.media_consensus??"Unrated"} media tone {s.sentiment_score==null?"":`· ${s.sentiment_score.toFixed(2)}`}</span></div>
       <p className="text-[12px] leading-relaxed text-ink">{s.executive_summary}</p>
@@ -37,6 +56,7 @@ export function EventCard({event}:{event:NewsEvent}) {
       </div>
       {s.what_to_watch?.length ? <p className="text-[11px] text-muted"><b className="text-ink">What to watch:</b> {s.what_to_watch.join(" · ")}</p>:null}
       {s.disagreements?.length ? <p className="text-[11px] text-muted"><b className="text-ink">Publisher disagreements:</b> {s.disagreements.join(" · ")}</p>:null}
+      {event.synthesis_stale&&<p className="text-[10px] text-neu">This synthesis predates the newest analyzed articles. It will update on the next refresh once Gemini is available.</p>}
       <p className="text-[10px] text-faint">Confidence {s.confidence==null?"not reported":`${Math.round(s.confidence*100)}%`} · {event.preview?"Tone of coverage ahead of the report. No results have been reported yet.":"Media sentiment is separate from the EPS/revenue surprise."}</p>
     </div>:<div className="px-4 py-3 text-[11px] text-muted">{event.article_count?"Articles were found, but AI synthesis is not available yet. Configure Gemini and refresh.":event.preview?"No pre-earnings articles from the last seven days were found in the connected feeds.":"No qualifying post-announcement articles were found in the connected feeds."}</div>}
     <div className="border-t border-line-soft px-4 py-3">
@@ -70,13 +90,14 @@ export function NewsEventsPage({historical=false,upcoming=false}:{historical?:bo
   const [loading,setLoading]=useState(true);
   const [refreshing,setRefreshing]=useState(false);
   const [error,setError]=useState("");
-  const [status,setStatus]=useState<{finnhub_configured:boolean;gemini_configured:boolean}|null>(null);
+  const [status,setStatus]=useState<{finnhub_configured:boolean;gemini_configured:boolean;auto_refresh?:AutoRefresh}|null>(null);
   async function load(){setLoading(true);setError("");try{const [data,st]=await Promise.all([api.get<{events:NewsEvent[]}>(historical?"/news/historical":upcoming?"/news/upcoming":"/news/dashboard"),api.get<typeof status>("/news/status")]);setEvents(data.events??[]);setStatus(st);}catch(e){setError(e instanceof Error?e.message:"Could not load earnings news.");}finally{setLoading(false);}}
   async function refresh(){setRefreshing(true);setError("");try{setLastRefresh(await api.post<RefreshResult>(upcoming?"/news/upcoming/refresh":"/news/refresh"));await load();}catch(e){setError(e instanceof Error?e.message:"Refresh failed.");}finally{setRefreshing(false);}}
   useEffect(()=>{setLastRefresh(null);void load();},[historical,upcoming]);
   return <div className="space-y-5 animate-fade-up">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">{historical?"Archived earnings":upcoming?"Pre-earnings news monitor":"Post-earnings news monitor"}</div><h1 className="mt-1 text-[24px] font-semibold tracking-tight text-ink">{historical?"Historical earnings":upcoming?"Future earnings":"Earnings intelligence"}</h1><p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-muted">{historical?"Past earnings events and their saved article coverage and AI reports.":upcoming?"Mega-cap companies above USD 300B scheduled to report in the next seven days, with AI sentiment on coverage from the past week. Nothing here is a reported result.":"Mega-cap companies above USD 200B that reported in the rolling last seven days. Coverage is restricted to articles published after the announcement."}</p></div>{!historical&&<button onClick={()=>void refresh()} disabled={refreshing} className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-3 text-[12px] font-semibold text-[#04120c] disabled:opacity-60"><RefreshCw size={13} className={refreshing?"animate-spin":""}/>{refreshing?"Refreshing…":upcoming?"Refresh upcoming earnings":"Refresh earnings & news"}</button>}</div>
     {!historical&&<div className="grid gap-3 sm:grid-cols-2"><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Finnhub data feed</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.finnhub_configured?"Connected":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Earnings calendar, market capitalization, EPS/revenue actuals and estimates, company news.</div></div><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Gemini article analyst</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.gemini_configured?"Configured":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Article-level analysis and cross-publisher synthesis. No synthetic AI results are shown.</div></div></div>}
+    {!historical&&status?.auto_refresh&&<p className="text-[10px] text-faint" title={status.auto_refresh.last_messages.join(" | ")}>{status.auto_refresh.enabled?<>Auto-refresh on: both sections update twice a day while the backend runs{status.auto_refresh.last_run?` · last ran ${localTime(status.auto_refresh.last_run)}`:""}{status.auto_refresh.next_run?` · next ${localTime(status.auto_refresh.next_run)}`:""}</>:"Auto-refresh is off (it needs FINNHUB_API_KEY, and ECI_AUTO_REFRESH must not be 0)."}</p>}
     {error&&<div className="rounded-lg border border-neg/30 bg-neg/5 px-3 py-3 text-[11px] text-neg">{error}</div>}
     {refreshing&&<div className="panel p-3 text-[11px] text-muted">Screening every company in the earnings calendar against live Finnhub market caps. The first refresh can take a few minutes (Finnhub allows 60 requests per minute); later refreshes use cached market caps.</div>}
     {!historical&&!refreshing&&lastRefresh&&<RefreshSummary r={lastRefresh}/>}

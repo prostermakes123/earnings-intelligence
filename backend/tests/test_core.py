@@ -138,3 +138,49 @@ def test_screen_market_caps_checks_every_ticker_once_then_uses_cache(monkeypatch
 def test_upcoming_floor_is_300b():
     assert news.classify_market_cap(250_000_000_000, "USD", news.UPCOMING_CAP_FLOOR) == ("rejected", "at or below USD 300B")
     assert news.classify_market_cap(300_000_000_001, "USD", news.UPCOMING_CAP_FLOOR)[0] == "accepted"
+
+
+def test_next_run_after_rolls_to_next_slot_and_day():
+    hours = [12, 23]
+    assert news.next_run_after(datetime(2026, 12, 13, 9, tzinfo=timezone.utc), hours) == datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
+    assert news.next_run_after(datetime(2026, 12, 13, 12, tzinfo=timezone.utc), hours) == datetime(2026, 12, 13, 23, tzinfo=timezone.utc)
+    assert news.next_run_after(datetime(2026, 12, 13, 23, 30, tzinfo=timezone.utc), hours) == datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
+
+
+def test_attach_previews_links_same_report_only():
+    import json
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=[news.UpcomingEarningsEvent.__table__])
+    with Session(engine) as session:
+        def preview(day, tone):
+            return news.UpcomingEarningsEvent(ticker="MU", company_name="Micron", earnings_date=day, market_cap=1,
+                payload_json=json.dumps({"synthesis": {"media_consensus": tone, "sentiment_score": 0.1}}))
+        session.add_all([preview(date(2026, 12, 17), "mixed"), preview(date(2026, 9, 20), "bullish")])
+        session.commit()
+        events = news.attach_previews(session, [
+            {"ticker": "MU", "earnings_date": "2026-12-18"},   # calendar moved by a day: still matched
+            {"ticker": "MU", "earnings_date": "2026-11-01"},   # no preview near this date
+            {"ticker": "OLD", "earnings_date": "2026-12-18", "legacy": True},
+        ])
+    assert events[0]["pre_earnings"]["media_consensus"] == "mixed"
+    assert "pre_earnings" not in events[1] and "pre_earnings" not in events[2]
+
+
+def test_failed_resynthesis_keeps_previous_synthesis(monkeypatch):
+    async def fake_read(client, article):
+        article["analysis"] = {"summary": "new"}
+        return article
+
+    async def failing_gemini(client, prompt):
+        raise RuntimeError("quota")
+
+    monkeypatch.setattr(news, "read_article", fake_read)
+    monkeypatch.setattr(news, "gemini", failing_gemini)
+    monkeypatch.setattr(news, "GEMINI_API_KEY", "set")
+    old = {"articles": [{"url": "u1", "source": "A", "headline": "h1", "analysis": {"summary": "old"}}],
+           "synthesis": {"media_consensus": "bullish"}, "synthesized_urls": ["u1"]}
+    new = [{"url": f"n{i}", "source": "B", "headline": f"n{i}"} for i in range(8)] + [{"url": "u1", "source": "A", "headline": "h1"}]
+    result = asyncio.run(news.analyze_and_synthesize(None, "AVGO", new, old, "prompt"))
+    assert result["articles"][0]["url"] == "u1"               # analyzed article kept its slot despite 8 newer ones
+    assert result["synthesis"] == {"media_consensus": "bullish"} and result["synthesis_stale"]
+    assert result["synthesized_urls"] == ["u1"]               # mismatch with current articles => retried next refresh

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from pathlib import Path
@@ -111,6 +112,12 @@ def startup() -> None:
         except Exception:
             log.exception("Baseline model evaluation failed")
 
+
+
+@app.on_event("startup")
+async def start_auto_refresh() -> None:
+    # Keep a reference so the task is not garbage-collected while it sleeps.
+    app.state.auto_refresh = asyncio.create_task(news.auto_refresh_loop())
 
 DIST = Path(PROJECT_ROOT) / "frontend" / "dist"
 if DIST.exists():
