@@ -218,3 +218,46 @@ def test_synthesis_falls_back_to_article_model_when_main_quota_is_out(monkeypatc
     assert result["synthesis"] == {"media_consensus": "mixed"}
     assert result["synthesis_model"] == news.GEMINI_ARTICLE_MODEL and not result["synthesis_stale"]
     assert result["synthesis_fallback"]
+
+
+# --- Stock return predictor ---------------------------------------------------
+import numpy as np
+
+from app.market import predictor
+
+
+def _bars(closes):
+    start = date(2020, 1, 1)
+    return [{"trading_date": start + timedelta(days=i), "close": c, "volume": 1e6} for i, c in enumerate(closes)]
+
+
+def test_features_never_see_the_future():
+    rng = np.random.default_rng(0)
+    closes = 100 * np.cumprod(1 + rng.normal(0, 0.01, 200))
+    X, y = predictor.build_features(closes, np.full(200, 1e6))
+    bumped = closes.copy()
+    bumped[150:] *= 1.5                                    # change only days 150+
+    X2, y2 = predictor.build_features(bumped, np.full(200, 1e6))
+    assert np.allclose(X[:150], X2[:150], equal_nan=True)  # features up to day 149 unchanged
+    assert np.isclose(y[100], closes[101] / closes[100] - 1) and np.isnan(y[-1])
+
+
+def test_predictor_learns_a_real_pattern_and_reports_monte_carlo():
+    rng = np.random.default_rng(1)
+    rets = [0.0]
+    for _ in range(899):                                   # strong mean reversion: tomorrow ~ -0.7 * today
+        rets.append(-0.7 * rets[-1] + rng.normal(0, 0.01))
+    closes = 100 * np.cumprod(1 + np.array(rets))
+    result = predictor.run_predictor(_bars(closes), cost_bps=0)
+    assert result["strategy"]["hit_rate"] > 0.65
+    assert result["strategy"]["total_return"] > result["buy_and_hold"]["total_return"]
+    mc = result["monte_carlo"]
+    assert mc["prob_beats_benchmark"] > 0.9
+    assert len(mc["fan"]["p50"]) == result["test_period"]["days"] == len(result["equity"])
+    assert result["feature_importance"][0]["feature"] == "ret_1d"
+
+
+def test_predictor_rejects_short_history():
+    import pytest
+    with pytest.raises(ValueError):
+        predictor.run_predictor(_bars(np.linspace(100, 110, 200)))

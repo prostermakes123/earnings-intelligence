@@ -26,6 +26,7 @@ from .routers import (
     models_api,
     news,
     notifications,
+    predictor,
     sentiment,
     settings_api,
     transcripts,
@@ -74,6 +75,7 @@ app.include_router(companies.router)
 app.include_router(transcripts.router)
 app.include_router(sentiment.router)
 app.include_router(backtest.router)
+app.include_router(predictor.router)
 app.include_router(models_api.router)
 app.include_router(watchlist.router)
 app.include_router(notifications.router)

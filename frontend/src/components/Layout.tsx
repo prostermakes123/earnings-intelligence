@@ -4,6 +4,7 @@ import {
   Archive,
   CalendarClock,
   BarChart3,
+  BrainCircuit,
   Bell,
   ChevronsUpDown,
   FlaskConical,
@@ -38,6 +39,7 @@ const NAV_GROUPS = [
     items: [
       { to: "/event-study", label: "Event Study", icon: BarChart3 },
       { to: "/backtesting", label: "Backtesting", icon: FlaskConical },
+      { to: "/predictor", label: "Return Predictor", icon: BrainCircuit },
     ],
   },
   {

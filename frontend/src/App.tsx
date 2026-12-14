@@ -11,6 +11,7 @@ import SentimentTrends from "./pages/SentimentTrends";
 import Drift from "./pages/Drift";
 import EventStudy from "./pages/EventStudy";
 import Backtesting from "./pages/Backtesting";
+import Predictor from "./pages/Predictor";
 import ModelPerformance from "./pages/ModelPerformance";
 import Watchlist from "./pages/Watchlist";
 import Notifications from "./pages/Notifications";
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="drift" element={<Drift />} />
         <Route path="event-study" element={<EventStudy />} />
         <Route path="backtesting" element={<Backtesting />} />
+        <Route path="predictor" element={<Predictor />} />
         <Route path="models" element={<ModelPerformance />} />
         <Route path="watchlist" element={<Watchlist />} />
         <Route path="notifications" element={<Notifications />} />
