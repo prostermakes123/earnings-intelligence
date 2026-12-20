@@ -302,6 +302,8 @@ def historical(session:Session=Depends(get_db)):
         .outerjoin(Transcript,Transcript.earnings_call_id==EarningsCall.id)
         .outerjoin(SentimentResult,SentimentResult.transcript_id==Transcript.id)
         .where(EarningsCall.earnings_date<cutoff)
+        # Only real analyzed transcripts: seeded demo fixtures and calls with no transcript are hidden.
+        .where(Transcript.source_type!="demo_fixture")
         .order_by(EarningsCall.earnings_date.desc()).limit(250)
     ).all()
     for call,company,transcript,result in legacy_rows:
