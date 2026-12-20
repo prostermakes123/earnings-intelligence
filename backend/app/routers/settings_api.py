@@ -61,6 +61,10 @@ def _validate(key: str, value: Any):
         value = int(value)
         if not 2 <= value <= 100:
             raise ValueError("min_backtest_samples must be between 2 and 100")
+    elif key in ("earnings_cap_floor_billion", "upcoming_cap_floor_billion"):
+        value = float(value)
+        if not 1 <= value <= 10000:
+            raise ValueError(f"{key} must be between 1 and 10000 (USD billions)")
     elif key.startswith("notify_on_"):
         value = bool(value)
     elif key == "default_model":

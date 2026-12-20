@@ -9,6 +9,8 @@ pypdf>=5.0
 python-docx>=1.1
 numpy>=1.26
 scikit-learn>=1.4
+scipy>=1.11
+alembic>=1.13
 
 # Optional transformer engine (FinBERT). The app runs without these.
 # transformers>=4.44

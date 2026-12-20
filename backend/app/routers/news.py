@@ -280,15 +280,23 @@ def attach_previews(session,events):
             "executive_summary":s.get("executive_summary"),"what_to_watch":s.get("what_to_watch") or []}
     return events
 
+def cap_floors(session):
+    """(dashboard floor, Future Earnings floor) in USD, from Settings (defaults: 200B and 300B)."""
+    from ..analytics import get_settings
+    s=get_settings(session)
+    return int(float(s.get("earnings_cap_floor_billion",CAP_FLOOR/1e9))*1e9),int(float(s.get("upcoming_cap_floor_billion",UPCOMING_CAP_FLOOR/1e9))*1e9)
+
 @router.get("/status")
-def status():
-    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"gemini_article_model":GEMINI_ARTICLE_MODEL,"market_cap_floor":CAP_FLOOR,"upcoming_market_cap_floor":UPCOMING_CAP_FLOOR,"window_days":7,"upcoming_window_days":UPCOMING_WINDOW_DAYS,"article_policy":"Only post-announcement articles are included.","auto_refresh":auto_refresh_state}
+def status(session:Session=Depends(get_db)):
+    floor,upcoming_floor=cap_floors(session)
+    return {"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY),"gemini_model":GEMINI_MODEL,"gemini_article_model":GEMINI_ARTICLE_MODEL,"market_cap_floor":floor,"upcoming_market_cap_floor":upcoming_floor,"window_days":7,"upcoming_window_days":UPCOMING_WINDOW_DAYS,"article_policy":"Only post-announcement articles are included.","auto_refresh":auto_refresh_state}
 
 @router.get("/dashboard")
 def dashboard(session:Session=Depends(get_db)):
     cutoff=date.today()-timedelta(days=6)
-    rows=session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date>=cutoff).order_by(EarningsNewsEvent.earnings_date.desc())).all()
-    return {"events":attach_previews(session,[unpack(x) for x in rows]),"count":len(rows),"window_start":cutoff.isoformat(),"window_end":date.today().isoformat(),"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY)}
+    floor=cap_floors(session)[0]
+    rows=session.scalars(select(EarningsNewsEvent).where(EarningsNewsEvent.earnings_date>=cutoff,EarningsNewsEvent.market_cap>floor).order_by(EarningsNewsEvent.earnings_date.desc())).all()
+    return {"market_cap_floor":floor,"events":attach_previews(session,[unpack(x) for x in rows]),"count":len(rows),"window_start":cutoff.isoformat(),"window_end":date.today().isoformat(),"finnhub_configured":bool(FINNHUB_API_KEY),"gemini_configured":bool(GEMINI_API_KEY)}
 
 @router.get("/historical")
 def historical(session:Session=Depends(get_db)):
@@ -325,20 +333,21 @@ def historical(session:Session=Depends(get_db)):
 @router.post("/refresh")
 async def refresh(session:Session=Depends(get_db)):
     today=date.today()
-    result=await run_refresh(session,today-timedelta(days=6),today,CAP_FLOOR,EarningsNewsEvent,build_event,"reported")
+    result=await run_refresh(session,today-timedelta(days=6),today,cap_floors(session)[0],EarningsNewsEvent,build_event,"reported")
     result["price_reactions_updated"]=await update_price_reactions(session)
     return result
 
 @router.get("/upcoming")
 def upcoming(session:Session=Depends(get_db)):
     start=date.today()+timedelta(days=1); end=date.today()+timedelta(days=UPCOMING_WINDOW_DAYS)
-    rows=session.scalars(select(UpcomingEarningsEvent).where(UpcomingEarningsEvent.earnings_date>=start,UpcomingEarningsEvent.earnings_date<=end).order_by(UpcomingEarningsEvent.earnings_date)).all()
+    floor=cap_floors(session)[1]
+    rows=session.scalars(select(UpcomingEarningsEvent).where(UpcomingEarningsEvent.earnings_date>=start,UpcomingEarningsEvent.earnings_date<=end,UpcomingEarningsEvent.market_cap>floor).order_by(UpcomingEarningsEvent.earnings_date)).all()
     return {"events":[unpack(x) for x in rows],"count":len(rows),"window_start":start.isoformat(),"window_end":end.isoformat()}
 
 @router.post("/upcoming/refresh")
 async def refresh_upcoming(session:Session=Depends(get_db)):
     today=date.today()
-    return await run_refresh(session,today+timedelta(days=1),today+timedelta(days=UPCOMING_WINDOW_DAYS),UPCOMING_CAP_FLOOR,UpcomingEarningsEvent,build_preview,"report")
+    return await run_refresh(session,today+timedelta(days=1),today+timedelta(days=UPCOMING_WINDOW_DAYS),cap_floors(session)[1],UpcomingEarningsEvent,build_preview,"report")
 
 async def run_refresh(*args):
     async with _refresh_lock:  # manual and scheduled refreshes must never upsert the same rows at the same time

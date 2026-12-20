@@ -20,16 +20,24 @@ from .db import SessionLocal, init_db
 from .models import Company, Transcript
 from .nlp.engine import engine_status
 from .routers import (
+    automation,
     backtest,
     companies,
     dashboard,
+    macro,
+    markets,
     models_api,
     news,
     notifications,
+    personal,
+    portfolio,
     predictor,
+    quant,
+    research,
     sentiment,
     settings_api,
     transcripts,
+    valuation,
     watchlist,
 )
 from .seed import seed_database, seed_model_evaluation
@@ -38,14 +46,16 @@ logging.basicConfig(
     level=os.getenv("ECI_LOG_LEVEL", "INFO"),
     format="%(asctime)s %(levelname)s %(name)s :: %(message)s",
 )
-log = logging.getLogger("earnings-intelligence")
+log = logging.getLogger("finance-intelligence")
+# httpx logs every request URL at INFO; some providers (FRED) only accept keys as URL parameters.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 app = FastAPI(
-    title="Earnings Call Intelligence API",
-    version="1.0.0",
+    title="Finance Intelligence API",
+    version="2.0.0",
     description=(
-        "Earnings-call sentiment analysis, drift detection, event studies and model evaluation. "
-        "Sentiment results are research signals, not investment advice."
+        "Personal financial research terminal: markets, earnings, portfolios, research, valuation, "
+        "personal finance, quantitative research, macro, alerts. Research output is not investment advice."
     ),
     docs_url="/api/docs",
     redoc_url="/api/redoc",
@@ -80,6 +90,8 @@ app.include_router(models_api.router)
 app.include_router(watchlist.router)
 app.include_router(notifications.router)
 app.include_router(settings_api.router)
+for _module in (markets, portfolio, research, valuation, personal, quant, macro, automation):
+    app.include_router(_module.router)
 
 
 @app.get("/api/health", tags=["system"])
@@ -120,6 +132,7 @@ def startup() -> None:
 async def start_auto_refresh() -> None:
     # Keep a reference so the task is not garbage-collected while it sleeps.
     app.state.auto_refresh = asyncio.create_task(news.auto_refresh_loop())
+    app.state.automation = asyncio.create_task(automation.automation_loop())
 
 DIST = Path(PROJECT_ROOT) / "frontend" / "dist"
 if DIST.exists():

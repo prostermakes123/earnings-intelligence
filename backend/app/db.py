@@ -25,6 +25,25 @@ def get_db() -> Iterator[Session]:
 
 
 def init_db() -> None:
-    from . import models  # noqa: F401  (register mappers)
+    """Create missing tables, then bring the schema to the latest Alembic revision.
 
+    A database without Alembic history (new, or created by an earlier version that used create_all only)
+    gets every current table and is stamped at the baseline; afterwards only migrations change the schema."""
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect
+
+    from . import fin_models, models, providers  # noqa: F401  (register mappers)
+    from .routers import news  # noqa: F401
+
+    backend = Path(__file__).resolve().parents[1]
+    cfg = Config(str(backend / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend / "migrations"))
+    had_history = "alembic_version" in inspect(engine).get_table_names()
     Base.metadata.create_all(bind=engine)
+    if had_history:
+        command.upgrade(cfg, "head")
+    else:
+        command.stamp(cfg, "head")

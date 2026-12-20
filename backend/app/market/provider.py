@@ -68,7 +68,8 @@ def _finnhub_rows(symbol: str, period: str = "3y") -> list[dict]:
     with httpx.Client(timeout=25) as client:
         response = client.get(
             FINNHUB_CANDLES,
-            params={"symbol": symbol, "resolution": "D", "from": now - days * 86400, "to": now, "token": FINNHUB_API_KEY},
+            params={"symbol": symbol, "resolution": "D", "from": now - days * 86400, "to": now},
+            headers={"X-Finnhub-Token": FINNHUB_API_KEY},
         )
     payload = response.json()
     if payload.get("s") != "ok":

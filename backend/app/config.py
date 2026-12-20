@@ -50,4 +50,6 @@ DEFAULT_SETTINGS = {
     "notify_on_drift": True,
     "notify_on_guidance_change": True,
     "default_model": DEFAULT_MODEL,
+    "earnings_cap_floor_billion": 200,
+    "upcoming_cap_floor_billion": 300,
 }
