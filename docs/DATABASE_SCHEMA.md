@@ -18,6 +18,7 @@ SQLite by default (`data/earnings.db`, ignored by Git). PostgreSQL works through
 | Investments | `portfolios`, `portfolio_transactions`, `valuation_models` |
 | Personal finance | `budget_categories`, `cash_flows`, `recurring_flows`, `financial_goals`, `balance_items`, `net_worth_snapshots` |
 | Automation and AI | `alert_rules`, `daily_briefings`, `ai_research_sessions`, `ai_research_messages`, `notifications`, `users` (single local user) |
+| Paper trading (simulated) | `paper_trading_accounts`, `paper_account_snapshots`, `paper_positions`, `paper_orders`, `paper_trades`, `paper_trade_decisions`, `paper_agent_settings`, `paper_agent_logs`, `paper_strategies`, `paper_strategy_performance`, `paper_risk_events`. Separate from `portfolios`; nothing is shared with the real-portfolio ledger |
 | Infrastructure | `data_cache`, `alembic_version`, `app_settings` |
 
 ## Tables (generated from the SQLAlchemy models)
@@ -271,6 +272,209 @@ SQLite by default (`data/earnings.db`, ignored by Git). PostgreSQL works through
 | link | VARCHAR(255) | not null |
 | read_status | BOOLEAN | not null |
 | created_at | DATETIME | not null |
+
+### `paper_account_snapshots`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| account_id | INTEGER | FK → paper_trading_accounts.id, indexed, not null |
+| ts | DATETIME | indexed, not null |
+| session_date | DATE | indexed, not null |
+| cash | NUMERIC(20, 4) | not null |
+| positions_value | NUMERIC(20, 4) | not null |
+| equity | NUMERIC(20, 4) | not null |
+| priced | BOOLEAN | not null |
+
+### `paper_agent_logs`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| account_id | INTEGER | indexed |
+| ts | DATETIME | indexed, not null |
+| category | VARCHAR(24) | indexed, not null |
+| level | VARCHAR(8) | not null |
+| ticker | VARCHAR(16) |  |
+| message | TEXT | not null |
+| data_json | TEXT | not null |
+
+### `paper_agent_settings`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| state | VARCHAR(12) | not null |
+| emergency_stop | BOOLEAN | not null |
+| settings_json | TEXT | not null |
+| last_cycle_at | DATETIME |  |
+| last_monitor_at | DATETIME |  |
+| last_error | TEXT |  |
+| consecutive_errors | INTEGER | not null |
+| updated_at | DATETIME | not null |
+
+### `paper_orders`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| account_id | INTEGER | FK → paper_trading_accounts.id, indexed, not null |
+| idempotency_key | VARCHAR(200) | unique, not null |
+| ticker | VARCHAR(16) | indexed, not null |
+| side | VARCHAR(4) | not null |
+| order_type | VARCHAR(16) | not null |
+| time_in_force | VARCHAR(4) | not null |
+| quantity | NUMERIC(24, 8) | not null |
+| filled_quantity | NUMERIC(24, 8) | not null |
+| limit_price | NUMERIC(20, 6) |  |
+| stop_price | NUMERIC(20, 6) |  |
+| avg_fill_price | NUMERIC(20, 6) |  |
+| status | VARCHAR(20) | indexed, not null |
+| reject_reason | TEXT |  |
+| strategy | VARCHAR(40) | not null |
+| reason | TEXT | not null |
+| decision_id | INTEGER |  |
+| position_id | INTEGER |  |
+| bracket_json | TEXT | not null |
+| session_date | DATE | not null |
+| created_at | DATETIME | indexed, not null |
+| updated_at | DATETIME | not null |
+
+### `paper_positions`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| account_id | INTEGER | FK → paper_trading_accounts.id, indexed, not null |
+| ticker | VARCHAR(16) | not null |
+| name | VARCHAR(255) | not null |
+| sector | VARCHAR(120) | not null |
+| quantity | NUMERIC(24, 8) | not null |
+| avg_price | NUMERIC(20, 6) | not null |
+| cost_basis | NUMERIC(20, 4) | not null |
+| stop_price | NUMERIC(20, 6) |  |
+| take_profit_price | NUMERIC(20, 6) |  |
+| strategy | VARCHAR(40) | not null |
+| opened_at | DATETIME | not null |
+| entry_decision_id | INTEGER |  |
+| last_price | NUMERIC(20, 6) |  |
+| last_price_at | DATETIME |  |
+
+Unique together: account_id, ticker.
+
+### `paper_risk_events`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| account_id | INTEGER | indexed |
+| ts | DATETIME | indexed, not null |
+| kind | VARCHAR(40) | indexed, not null |
+| severity | VARCHAR(8) | not null |
+| ticker | VARCHAR(16) |  |
+| message | TEXT | not null |
+| data_json | TEXT | not null |
+
+### `paper_strategies`
+
+| Column | Type | Notes |
+|---|---|---|
+| key | VARCHAR(40) | PK |
+| name | VARCHAR(120) | not null |
+| description | TEXT | not null |
+| enabled | BOOLEAN | not null |
+| weight | FLOAT | not null |
+| params_json | TEXT | not null |
+| weight_updated_at | DATETIME |  |
+| updated_at | DATETIME | not null |
+
+### `paper_strategy_performance`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| ts | DATETIME | indexed, not null |
+| strategy | VARCHAR(40) | indexed, not null |
+| source | VARCHAR(12) | not null |
+| trades | INTEGER | not null |
+| win_rate | FLOAT |  |
+| profit_factor | FLOAT |  |
+| expectancy | FLOAT |  |
+| weight_before | FLOAT |  |
+| weight_after | FLOAT |  |
+| note | TEXT | not null |
+| details_json | TEXT | not null |
+
+### `paper_trade_decisions`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| account_id | INTEGER | FK → paper_trading_accounts.id, indexed, not null |
+| cycle_id | VARCHAR(40) | not null |
+| ts | DATETIME | indexed, not null |
+| ticker | VARCHAR(16) | indexed, not null |
+| action | VARCHAR(4) | not null |
+| outcome | VARCHAR(20) | not null |
+| strategy | VARCHAR(40) | not null |
+| signal_strength | FLOAT |  |
+| price | NUMERIC(20, 6) |  |
+| proposed_quantity | NUMERIC(24, 8) |  |
+| proposed_value | NUMERIC(20, 4) |  |
+| indicators_json | TEXT | not null |
+| fundamentals_json | TEXT | not null |
+| news_json | TEXT | not null |
+| ai_json | TEXT | not null |
+| risk_json | TEXT | not null |
+| market_json | TEXT | not null |
+| rationale | TEXT | not null |
+| exit_conditions | TEXT | not null |
+| rejection_reason | TEXT |  |
+
+### `paper_trades`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| account_id | INTEGER | FK → paper_trading_accounts.id, indexed, not null |
+| order_id | INTEGER | FK → paper_orders.id, indexed, not null |
+| ticker | VARCHAR(16) | indexed, not null |
+| name | VARCHAR(255) | not null |
+| side | VARCHAR(4) | not null |
+| order_type | VARCHAR(16) | not null |
+| quantity | NUMERIC(24, 8) | not null |
+| price | NUMERIC(20, 6) | not null |
+| reference_price | NUMERIC(20, 6) | not null |
+| gross_value | NUMERIC(20, 4) | not null |
+| fees | NUMERIC(20, 4) | not null |
+| slippage_cost | NUMERIC(20, 4) | not null |
+| realized_pl | NUMERIC(20, 4) |  |
+| strategy | VARCHAR(40) | not null |
+| entry_at | DATETIME |  |
+| exit_at | DATETIME |  |
+| executed_at | DATETIME | indexed, not null |
+| reasoning | TEXT | not null |
+| market_conditions_json | TEXT | not null |
+| decision_id | INTEGER |  |
+| status | VARCHAR(20) | not null |
+
+### `paper_trading_accounts`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER | PK |
+| name | VARCHAR(120) | not null |
+| status | VARCHAR(16) | indexed, not null |
+| currency | VARCHAR(8) | not null |
+| starting_balance | NUMERIC(20, 4) | not null |
+| cash | NUMERIC(20, 4) | not null |
+| realized_pl | NUMERIC(20, 4) | not null |
+| fees_paid | NUMERIC(20, 4) | not null |
+| day_start_date | DATE |  |
+| day_start_equity | NUMERIC(20, 4) |  |
+| entries_blocked_date | DATE |  |
+| created_at | DATETIME | not null |
+| archived_at | DATETIME |  |
 
 ### `portfolio_transactions`
 

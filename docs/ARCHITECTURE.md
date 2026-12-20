@@ -50,6 +50,8 @@ The earlier transcript-analysis tools (`routers/` for companies, transcripts, se
 2. Once a day after `ECI_BRIEFING_HOUR_UTC`, it generates the scheduled briefing.
 3. It refreshes screener fundamentals in a background thread.
 
+`paper_trading.scheduler.agent_loop()` also runs in the API process. It ticks every 15 seconds and runs a paper-trading cycle every `scan_interval_minutes` (and a lighter monitoring pass every minute) while the agent is RUNNING or PAUSED. A process-wide lock prevents overlapping cycles. See [PAPER_TRADING.md](PAPER_TRADING.md).
+
 The earnings dashboard has its own twice-daily refresh (`ECI_AUTO_REFRESH_HOURS_UTC`). Set `ECI_AUTOMATION=0` to disable the loop.
 
 ## Frontend (`frontend/src`)
@@ -57,7 +59,7 @@ The earnings dashboard has its own twice-daily refresh (`ECI_AUTO_REFRESH_HOURS_
 | Path | Purpose |
 |---|---|
 | `App.tsx` | Routes. Old URLs (`/dashboard`, `/watchlist`) redirect to their new pages |
-| `components/Layout.tsx` | Sidebar groups: Workspace, Markets, Investments, Research, Personal finance, System |
+| `components/Layout.tsx` | Sidebar groups: Workspace, Markets, Investments, Research, Autonomous trading, Personal finance, System |
 | `components/fi.tsx` | Shared formatting, cards, data table (sort, search, column chooser), charts, AI answer rendering with provenance badges |
 | `components/EarningsExtras.tsx` | Earnings tabs and the AI earnings report panel |
 | `pages/*` | One file per page |
@@ -66,7 +68,7 @@ Theme tokens are in `src/index.css` (`@theme`): navy surfaces, teal accent, no g
 
 ## Migrations
 
-Alembic lives in `backend/migrations`. `0001_baseline` is the schema as of Finance Intelligence 2.0. For a schema change:
+Alembic lives in `backend/migrations`. `0001_baseline` is the schema as of Finance Intelligence 2.0; `0002_paper_trading` adds the 11 `paper_*` tables. For a schema change:
 
 ```cmd
 cd backend

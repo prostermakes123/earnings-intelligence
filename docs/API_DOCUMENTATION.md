@@ -31,7 +31,7 @@ curl -X POST http://127.0.0.1:8000/api/quant/black-scholes -H "Content-Type: app
 
 ## Endpoint reference (generated from the OpenAPI schema)
 
-136 operations.
+157 operations.
 
 
 ### alerts and briefings
@@ -133,6 +133,34 @@ curl -X POST http://127.0.0.1:8000/api/quant/black-scholes -H "Content-Type: app
 | POST | `/api/notifications/read-all` | — | Read All |
 | DELETE | `/api/notifications/{notification_id}` | — | Delete Notification |
 | PATCH | `/api/notifications/{notification_id}` | — | Update Notification |
+
+### paper trading
+
+Simulated only. See [PAPER_TRADING.md](PAPER_TRADING.md).
+
+| Method | Path | Query parameters | Description |
+|---|---|---|---|
+| GET | `/api/paper-trading/account` | account_id | Account |
+| GET | `/api/paper-trading/accounts` | — | Accounts |
+| GET | `/api/paper-trading/activity` | category, after_id, limit | Activity Log |
+| POST | `/api/paper-trading/cycle` | — | Run Cycle |
+| GET | `/api/paper-trading/decisions` | ticker, action, outcome, strategy, limit, offset, account_id | Decisions |
+| POST | `/api/paper-trading/emergency-stop` | — | Emergency Stop |
+| GET | `/api/paper-trading/orders` | status, ticker, limit, account_id | Orders |
+| POST | `/api/paper-trading/pause` | — | Pause |
+| GET | `/api/paper-trading/performance` | account_id | Performance |
+| GET | `/api/paper-trading/positions` | account_id | Positions |
+| POST | `/api/paper-trading/reset` | — | Reset |
+| POST | `/api/paper-trading/resume` | — | Resume |
+| GET | `/api/paper-trading/risk-events` | limit | Risk Events |
+| GET | `/api/paper-trading/settings` | — | Get Settings |
+| POST | `/api/paper-trading/settings` | — | Post Settings |
+| POST | `/api/paper-trading/start` | — | Start |
+| POST | `/api/paper-trading/stop` | — | Stop |
+| GET | `/api/paper-trading/strategies` | — | Strategies |
+| POST | `/api/paper-trading/strategies/evaluate` | — | Evaluate Strategies |
+| POST | `/api/paper-trading/strategies/{key}` | — | Update Strategy |
+| GET | `/api/paper-trading/trades` | ticker, side, strategy, start, end, result, status, limit, format, account_id | Trades |
 
 ### personal finance
 
