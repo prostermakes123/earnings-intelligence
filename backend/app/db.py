@@ -36,14 +36,16 @@ def init_db() -> None:
     from sqlalchemy import inspect
 
     from . import fin_models, models, providers  # noqa: F401  (register mappers)
+    from .paper_trading import models as paper_models  # noqa: F401
     from .routers import news  # noqa: F401
 
     backend = Path(__file__).resolve().parents[1]
     cfg = Config(str(backend / "alembic.ini"))
     cfg.set_main_option("script_location", str(backend / "migrations"))
     had_history = "alembic_version" in inspect(engine).get_table_names()
-    Base.metadata.create_all(bind=engine)
     if had_history:
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "head")  # migrations first, so a revision that creates tables does not collide with create_all
+        Base.metadata.create_all(bind=engine)
     else:
+        Base.metadata.create_all(bind=engine)
         command.stamp(cfg, "head")

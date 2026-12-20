@@ -4,6 +4,7 @@ from alembic import context
 from app.db import Base, engine
 from app import fin_models, models, providers  # noqa: F401  (register every table)
 from app.routers import news  # noqa: F401
+from app.paper_trading import models as paper_models  # noqa: F401
 
 target_metadata = Base.metadata
 

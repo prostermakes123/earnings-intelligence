@@ -29,6 +29,7 @@ from .routers import (
     models_api,
     news,
     notifications,
+    paper_trading,
     personal,
     portfolio,
     predictor,
@@ -90,7 +91,7 @@ app.include_router(models_api.router)
 app.include_router(watchlist.router)
 app.include_router(notifications.router)
 app.include_router(settings_api.router)
-for _module in (markets, portfolio, research, valuation, personal, quant, macro, automation):
+for _module in (markets, portfolio, research, valuation, personal, quant, macro, automation, paper_trading):
     app.include_router(_module.router)
 
 
@@ -133,6 +134,8 @@ async def start_auto_refresh() -> None:
     # Keep a reference so the task is not garbage-collected while it sleeps.
     app.state.auto_refresh = asyncio.create_task(news.auto_refresh_loop())
     app.state.automation = asyncio.create_task(automation.automation_loop())
+    from .paper_trading.scheduler import agent_loop
+    app.state.paper_agent = asyncio.create_task(agent_loop())
 
 DIST = Path(PROJECT_ROOT) / "frontend" / "dist"
 if DIST.exists():

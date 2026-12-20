@@ -15,3 +15,4 @@ alembic>=1.13
 # Optional transformer engine (FinBERT). The app runs without these.
 # transformers>=4.44
 # torch>=2.4
+tzdata>=2024.1

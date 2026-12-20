@@ -28,12 +28,13 @@ class AINotConfigured(RuntimeError):
     pass
 
 
-async def ask_json(prompt: str) -> tuple[dict, str]:
+async def ask_json(prompt: str, models: tuple[str, ...] = ()) -> tuple[dict, str]:
+    """models: tried first, before the configured GEMINI_MODEL and GEMINI_ARTICLE_MODEL."""
     if not earnings.GEMINI_API_KEY:
         raise AINotConfigured("GEMINI_API_KEY is not set in backend/.env")
     errors = []
     async with httpx.AsyncClient(timeout=120) as client:
-        for model in dict.fromkeys((earnings.GEMINI_MODEL, earnings.GEMINI_ARTICLE_MODEL)):
+        for model in dict.fromkeys((*models, earnings.GEMINI_MODEL, earnings.GEMINI_ARTICLE_MODEL)):
             if earnings.gemini_paused(model):
                 errors.append(f"{model}: paused after quota exhaustion")
                 continue
