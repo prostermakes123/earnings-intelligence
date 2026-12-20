@@ -7,7 +7,6 @@ import {
   BookOpenText,
   Bot,
   BotMessageSquare,
-  Briefcase,
   Calculator,
   CalendarClock,
   ChevronsUpDown,
@@ -46,18 +45,12 @@ const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typ
     ],
   },
   {
-    label: "Investments",
-    items: [
-      { to: "/portfolio", label: "Portfolio", icon: Briefcase },
-      { to: "/valuation", label: "Valuation Models", icon: Calculator },
-    ],
-  },
-  {
     label: "Research",
     items: [
       { to: "/assistant", label: "AI Research Assistant", icon: Bot },
       { to: "/sec", label: "SEC Filings", icon: FileText },
       { to: "/quant", label: "Quantitative Research Lab", icon: FlaskConical },
+      { to: "/valuation", label: "Valuation Models", icon: Calculator },
     ],
   },
   {
