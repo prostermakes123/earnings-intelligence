@@ -15,7 +15,6 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   Star,
-  Upload,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -316,13 +315,6 @@ export function Layout() {
               <div className="hidden flex-1 justify-end sm:flex">
                 <SearchBox />
               </div>
-              <Link
-                to="/analyzer"
-                className="hidden h-9 items-center gap-1.5 rounded-lg border border-accent/40 bg-accent px-3 text-[12px] font-semibold text-[#04120c] transition-colors hover:bg-accent/90 sm:inline-flex"
-              >
-                <Upload size={13} />
-                Legacy Analyzer
-              </Link>
               <Link
                 to="/notifications"
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white/[0.02] text-muted transition-colors hover:text-ink"
