@@ -21,12 +21,10 @@ import {
   ListChecks,
   Menu,
   Newspaper,
-  PiggyBank,
   ScrollText,
   Search,
   Settings as SettingsIcon,
   SlidersHorizontal,
-  Wallet,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -69,13 +67,6 @@ const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typ
       { to: "/paper/history", label: "Trade History", icon: History },
       { to: "/paper/performance", label: "Strategy Performance", icon: LineChart },
       { to: "/paper/activity", label: "Agent Activity Log", icon: ScrollText },
-    ],
-  },
-  {
-    label: "Personal Finance",
-    items: [
-      { to: "/budget", label: "Budgeting", icon: PiggyBank },
-      { to: "/networth", label: "Net Worth", icon: Wallet },
     ],
   },
   {
