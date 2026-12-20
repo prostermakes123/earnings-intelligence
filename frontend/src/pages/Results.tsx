@@ -274,7 +274,7 @@ export default function Results() {
           <div className="px-3 pb-2 pt-4">
             <TrendChart
               data={timeline}
-              series={[{ key: "Score", name: "Segment score", color: "#42DCA0" }]}
+              series={[{ key: "Score", name: "Segment score", color: "#14B8A6" }]}
               height={212}
               formatter={(value: number) => fmtScore(value)}
             />
@@ -384,7 +384,7 @@ export default function Results() {
                     {finding.event_type.replaceAll("_", " ")}
                   </Badge>
                   <Badge tone="muted">{finding.topic}</Badge>
-                  <span className="num ml-auto text-[11.5px] font-semibold" style={{ color: finding.sentiment_score > 0 ? "#39D98A" : "#FF5C67" }}>
+                  <span className="num ml-auto text-[11.5px] font-semibold" style={{ color: finding.sentiment_score > 0 ? "#22C55E" : "#F43F5E" }}>
                     {fmtScore(finding.sentiment_score)}
                   </span>
                 </div>
@@ -472,7 +472,7 @@ export default function Results() {
                   <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.min(100, Math.abs(section.score) * 100)}%`, background: section.score >= 0 ? "#39D98A" : "#FF5C67" }}
+                      style={{ width: `${Math.min(100, Math.abs(section.score) * 100)}%`, background: section.score >= 0 ? "#22C55E" : "#F43F5E" }}
                     />
                   </div>
                   <p className="mt-1 line-clamp-1 text-[10.5px] italic text-faint">“{section.evidence}”</p>
@@ -497,7 +497,7 @@ export default function Results() {
                 <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/[0.05]">
                   <div
                     className="h-full rounded-full"
-                    style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#39D98A" : "#FF5C67" }}
+                    style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#22C55E" : "#F43F5E" }}
                   />
                 </div>
                 <p className="mt-1 line-clamp-1 text-[10.5px] text-faint">{topic.evidence}</p>

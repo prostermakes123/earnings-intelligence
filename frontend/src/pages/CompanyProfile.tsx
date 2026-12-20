@@ -55,7 +55,7 @@ function TopicBar({ score }: { score: number }) {
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
       <div
         className="h-full rounded-full"
-        style={{ width: `${width}%`, background: score >= 0 ? "#39D98A" : "#FF5C67" }}
+        style={{ width: `${width}%`, background: score >= 0 ? "#22C55E" : "#F43F5E" }}
       />
     </div>
   );
@@ -200,7 +200,7 @@ export default function CompanyProfile() {
             </Button>
             <Link
               to={`/analyzer?ticker=${data.ticker}`}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#04120c] hover:bg-accent/90"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#042F2E] hover:bg-accent/90"
             >
               <Plus size={14} />
               New transcript
@@ -268,7 +268,7 @@ export default function CompanyProfile() {
                 <TrendChart
                   data={trendData}
                   series={[
-                    { key: "Score", name: "Overall", color: "#42DCA0" },
+                    { key: "Score", name: "Overall", color: "#14B8A6" },
                     { key: "Management", name: "Management", color: SERIES_COLORS[1] },
                   ]}
                   height={240}

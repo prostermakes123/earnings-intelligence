@@ -34,7 +34,7 @@ export function PageHeader({
     <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div>
         {eyebrow && <div className="label mb-2 text-accent/80">{eyebrow}</div>}
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink md:text-[30px]">{title}</h1>
+        <h1 className="text-[20px] font-semibold tracking-tight text-ink md:text-[22px]">{title}</h1>
         {description && <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -209,7 +209,7 @@ export function Button({
   loading?: boolean;
 }) {
   const variants = {
-    primary: "bg-accent text-[#04120c] hover:bg-accent/90 border-accent/40 font-semibold",
+    primary: "bg-accent text-[#042F2E] hover:bg-accent/90 border-accent/40 font-semibold",
     secondary: "bg-white/[0.03] text-ink hover:bg-white/[0.06] border-line",
     ghost: "bg-transparent text-muted hover:text-ink hover:bg-white/[0.04] border-transparent",
     danger: "bg-neg/10 text-neg hover:bg-neg/15 border-neg/30",

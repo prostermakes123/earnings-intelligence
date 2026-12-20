@@ -106,7 +106,7 @@ export function SentimentTrendPanel({
 
   const series = useMemo(() => {
     if (mode === "average") {
-      return [{ key: "Average", name: "Average tracked", color: "#42DCA0" }];
+      return [{ key: "Average", name: "Average tracked", color: "#14B8A6" }];
     }
     const available = data?.series.map((item) => item.ticker) ?? selected;
     return available.map((ticker, index) => ({

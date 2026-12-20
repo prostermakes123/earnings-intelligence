@@ -21,12 +21,12 @@ export interface TrendSeries {
   color: string;
 }
 
-const axisStyle = { fill: "#91A0A5", fontSize: 11, fontFamily: "Inter, sans-serif" };
+const axisStyle = { fill: "#94A3B8", fontSize: 11, fontFamily: "Inter, sans-serif" };
 
 export function ChartTooltip({ active, payload, label, formatter }: any) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-line bg-[#0d1416]/95 px-3 py-2 shadow-xl backdrop-blur">
+    <div className="rounded-lg border border-line bg-[#0F1A2B]/95 px-3 py-2 shadow-xl backdrop-blur">
       <div className="mb-1.5 text-[11px] font-medium text-muted">{label}</div>
       <div className="space-y-1">
         {payload.map((item: any) => (
@@ -68,7 +68,7 @@ export function TrendChart({
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-          <CartesianGrid stroke="#1c262a" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
           <XAxis
             dataKey={xKey}
             tick={axisStyle}
@@ -79,8 +79,8 @@ export function TrendChart({
             tickFormatter={tickFormatter}
           />
           <YAxis tick={axisStyle} axisLine={false} tickLine={false} domain={yDomain} width={54} tickFormatter={(v) => Number(v).toFixed(1)} />
-          <Tooltip content={<ChartTooltip formatter={formatter} />} cursor={{ stroke: "#2c3b41", strokeDasharray: "3 3" }} />
-          {showZero && <ReferenceLine y={0} stroke="#3a4a50" strokeDasharray="2 3" />}
+          <Tooltip content={<ChartTooltip formatter={formatter} />} cursor={{ stroke: "#2A3B55", strokeDasharray: "3 3" }} />
+          {showZero && <ReferenceLine y={0} stroke="#334155" strokeDasharray="2 3" />}
           {series.map((item) => (
             <Line
               key={item.key}
@@ -112,15 +112,15 @@ export function DistributionChart({
   height?: number;
 }) {
   const data = [
-    { name: "Positive", value: positive, color: "#39D98A" },
+    { name: "Positive", value: positive, color: "#22C55E" },
     { name: "Neutral", value: neutral, color: "#E7C84B" },
-    { name: "Negative", value: negative, color: "#FF5C67" },
+    { name: "Negative", value: negative, color: "#F43F5E" },
   ];
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
-          <CartesianGrid stroke="#1c262a" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey="name" tick={axisStyle} axisLine={false} tickLine={false} />
           <YAxis tick={axisStyle} axisLine={false} tickLine={false} allowDecimals={false} width={46} />
           <Tooltip content={<ChartTooltip formatter={(value: any) => `${value} segments`} />} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
@@ -149,15 +149,15 @@ export function PriceChart({
         <AreaChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
           <defs>
             <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#42DCA0" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="#42DCA0" stopOpacity={0} />
+              <stop offset="0%" stopColor="#14B8A6" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="#14B8A6" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="#1c262a" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey="label" tick={axisStyle} axisLine={false} tickLine={false} minTickGap={40} />
           <YAxis tick={axisStyle} axisLine={false} tickLine={false} width={58} domain={["auto", "auto"]} tickFormatter={(v) => `$${Number(v).toFixed(0)}`} />
           <Tooltip content={<ChartTooltip formatter={(value: any) => `$${Number(value).toFixed(2)}`} />} />
-          <Area type="monotone" dataKey="value" name="Close" stroke="#42DCA0" strokeWidth={1.8} fill="url(#priceFill)" />
+          <Area type="monotone" dataKey="value" name="Close" stroke="#14B8A6" strokeWidth={1.8} fill="url(#priceFill)" />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -189,10 +189,10 @@ export function Sparkline({
     })
     .join(" ");
   const rising = values[values.length - 1] >= values[0];
-  const color = positive ?? rising ? "#39D98A" : "#FF5C67";
+  const color = positive ?? rising ? "#22C55E" : "#F43F5E";
   return (
     <svg width={width} height={height} className="overflow-visible">
-      <line x1="0" x2={width} y1={height - 3 - ((0 - min) / range) * (height - 6)} y2={height - 3 - ((0 - min) / range) * (height - 6)} stroke="#263238" strokeDasharray="2 3" />
+      <line x1="0" x2={width} y1={height - 3 - ((0 - min) / range) * (height - 6)} y2={height - 3 - ((0 - min) / range) * (height - 6)} stroke="#23324A" strokeDasharray="2 3" />
       <polyline points={points} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );

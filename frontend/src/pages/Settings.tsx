@@ -26,6 +26,8 @@ interface SettingsPayload {
     notify_on_drift: boolean;
     notify_on_guidance_change: boolean;
     default_model: string;
+    earnings_cap_floor_billion: number;
+    upcoming_cap_floor_billion: number;
   };
   meta: {
     market_provider: string;
@@ -168,6 +170,20 @@ export default function Settings() {
                     FinBERT {data.meta.engines.find((engine) => engine.id === "finbert")?.available ? "" : "(not installed)"}
                   </option>
                 </Select>
+              </Field>
+            </div>
+          </div>
+
+          <div className="panel overflow-hidden">
+            <SectionHeader title="Earnings coverage" subtitle="Which companies the earnings dashboard tracks" />
+            <div className="grid gap-4 p-4 sm:grid-cols-2">
+              <Field label="Reported earnings: minimum market cap ($B)" hint="Companies that reported in the last 7 days with a market cap above this">
+                <Input type="number" min={1} max={10000} step={1} value={form.earnings_cap_floor_billion}
+                  onChange={(event) => update("earnings_cap_floor_billion", Number(event.target.value))} />
+              </Field>
+              <Field label="Future earnings: minimum market cap ($B)" hint="Upcoming reports tracked in Future Earnings">
+                <Input type="number" min={1} max={10000} step={1} value={form.upcoming_cap_floor_billion}
+                  onChange={(event) => update("upcoming_cap_floor_billion", Number(event.target.value))} />
               </Field>
             </div>
           </div>

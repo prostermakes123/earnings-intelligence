@@ -59,7 +59,7 @@ export default function Companies() {
         actions={
           <Link
             to="/analyzer"
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#04120c] hover:bg-accent/90"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#042F2E] hover:bg-accent/90"
           >
             <Plus size={14} />
             Add via transcript

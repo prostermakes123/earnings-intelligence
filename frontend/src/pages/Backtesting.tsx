@@ -348,7 +348,7 @@ export default function Backtesting() {
             <SectionHeader title="Event-level observations" subtitle="Sentiment at call time vs subsequent return" action={<Badge tone="muted">{active.events.length} events</Badge>} />
             <div className="max-h-[420px] overflow-auto">
               <table className="w-full min-w-[820px] text-left">
-                <thead className="sticky top-0 border-b border-line bg-[#121a1d]">
+                <thead className="sticky top-0 border-b border-line bg-[#111C2E]">
                   <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
                     <th className="px-4 py-2.5 font-medium">Ticker</th>
                     <th className="px-3 py-2.5 font-medium">Date</th>

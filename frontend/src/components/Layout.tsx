@@ -2,19 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Archive,
-  CalendarClock,
-  BarChart3,
-  BrainCircuit,
   Bell,
+  BellRing,
+  BookOpenText,
+  Bot,
+  Briefcase,
+  Calculator,
+  CalendarClock,
   ChevronsUpDown,
+  FileText,
   FlaskConical,
-  Gauge,
+  Globe2,
+  Landmark,
   LayoutDashboard,
+  ListChecks,
   Menu,
+  Newspaper,
+  PiggyBank,
   Search,
   Settings as SettingsIcon,
-  Sparkles,
-  Star,
+  SlidersHorizontal,
+  Wallet,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -22,30 +30,47 @@ import { useDebounced } from "../lib/hooks";
 import type { CompanyRow } from "../lib/types";
 import { cn } from "../lib/format";
 
-const NAV_GROUPS = [
+const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean }[] }[] = [
+  { label: "Workspace", items: [{ to: "/", label: "Overview", icon: LayoutDashboard, end: true }] },
   {
-    label: "Overview",
+    label: "Markets",
     items: [
-      { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-      { to: "/future", label: "Future Earnings", icon: CalendarClock },
-      { to: "/historical", label: "Historical", icon: Archive },
-      { to: "/companies", label: "Companies", icon: Gauge },
-      { to: "/watchlist", label: "Watchlist", icon: Star },
+      { to: "/markets", label: "Market Overview", icon: Globe2 },
+      { to: "/screener", label: "Stock Screener", icon: SlidersHorizontal },
+      { to: "/watchlists", label: "Watchlists", icon: ListChecks },
+      { to: "/earnings", label: "Earnings Intelligence", icon: CalendarClock },
+      { to: "/news", label: "Financial News", icon: Newspaper },
+      { to: "/macro", label: "Macroeconomic Intelligence", icon: Landmark },
     ],
   },
   {
-    label: "Market",
+    label: "Investments",
     items: [
-      { to: "/event-study", label: "Event Study", icon: BarChart3 },
-      { to: "/backtesting", label: "Backtesting", icon: FlaskConical },
-      { to: "/predictor", label: "Return Predictor", icon: BrainCircuit },
+      { to: "/portfolio", label: "Portfolio", icon: Briefcase },
+      { to: "/valuation", label: "Valuation Models", icon: Calculator },
+    ],
+  },
+  {
+    label: "Research",
+    items: [
+      { to: "/assistant", label: "AI Research Assistant", icon: Bot },
+      { to: "/sec", label: "SEC Filings", icon: FileText },
+      { to: "/quant", label: "Quantitative Research Lab", icon: FlaskConical },
+    ],
+  },
+  {
+    label: "Personal Finance",
+    items: [
+      { to: "/budget", label: "Budgeting", icon: PiggyBank },
+      { to: "/networth", label: "Net Worth", icon: Wallet },
     ],
   },
   {
     label: "System",
     items: [
-      { to: "/models", label: "Model Performance", icon: Sparkles },
-      { to: "/notifications", label: "Notifications", icon: Bell },
+      { to: "/alerts", label: "Alerts", icon: BellRing },
+      { to: "/briefings", label: "Daily Briefings", icon: BookOpenText },
+      { to: "/historical", label: "Historical Data", icon: Archive },
       { to: "/settings", label: "Settings", icon: SettingsIcon },
     ],
   },
@@ -56,13 +81,13 @@ function Logo() {
     <Link to="/" className="flex items-center gap-2.5">
       <span className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-accent/30 bg-accent/10">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M3 16.5 8 11l4 3.2L21 5" stroke="#42DCA0" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M3 20h18" stroke="#263238" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M3 16.5 8 11l4 3.2L21 5" stroke="#14B8A6" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M3 20h18" stroke="#23324A" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
       </span>
       <span className="leading-none">
-        <span className="block text-[13.5px] font-semibold tracking-tight text-ink">Earnings Intelligence</span>
-        <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.22em] text-accent/80">Market research</span>
+        <span className="block text-[13.5px] font-semibold tracking-tight text-ink">Finance Intelligence</span>
+        <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.22em] text-accent/80">Research terminal</span>
       </span>
     </Link>
   );
@@ -150,7 +175,7 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
         </kbd>
       </form>
       {open && query.trim() && (
-        <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-lg border border-line bg-[#0d1416] shadow-2xl">
+        <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-lg border border-line bg-[#0F1A2B] shadow-2xl">
           {loading && <div className="px-3 py-3 text-[12px] text-muted">Searching…</div>}
           {!loading && results.length === 0 && (
             <div className="px-3 py-3 text-[12px] text-muted">No tracked company matches “{query.trim()}”.</div>
@@ -206,7 +231,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     cn(
                       "group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-medium transition-colors",
                       isActive
-                        ? "bg-accent/[0.09] text-ink shadow-[inset_2px_0_0_0_#42DCA0]"
+                        ? "bg-accent/[0.09] text-ink shadow-[inset_2px_0_0_0_#14B8A6]"
                         : "text-muted hover:bg-white/[0.035] hover:text-ink",
                     )
                   }
@@ -280,7 +305,7 @@ export function Layout() {
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[250px] border-r border-line bg-[#0c1214] shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 w-[250px] border-r border-line bg-[#0D1626] shadow-2xl">
             <button
               onClick={() => setDrawer(false)}
               className="absolute right-3 top-4 z-10 text-muted hover:text-ink"
@@ -309,7 +334,7 @@ export function Layout() {
                 Live database
               </span>
               <ChevronsUpDown size={12} className="rotate-90" />
-              <span className="text-muted">US equities · earnings language</span>
+              <span className="text-muted">Personal financial research terminal</span>
             </div>
             <div className="ml-auto flex flex-1 items-center justify-end gap-2">
               <div className="hidden flex-1 justify-end sm:flex">
@@ -341,7 +366,7 @@ export function Layout() {
         <footer className="mx-auto max-w-[1560px] px-4 pb-8 pt-2 md:px-6">
           <div className="flex flex-col gap-1 border-t border-line-soft pt-4 text-[10.5px] leading-relaxed text-faint md:flex-row md:items-center md:justify-between">
             <span>
-              Earnings Intelligence · financial news research tooling, not investment advice.
+              Finance Intelligence · personal research tooling, not investment advice.
             </span>
             <span>Article coverage is limited by publisher access and connected data-provider plans.</span>
           </div>

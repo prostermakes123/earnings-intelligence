@@ -116,7 +116,7 @@ function TranscriptTimelinePanel() {
           <div className="px-3 pb-2 pt-4">
             <TrendChart
               data={chartData}
-              series={[{ key: "Score", name: "Segment score", color: "#42DCA0" }]}
+              series={[{ key: "Score", name: "Segment score", color: "#14B8A6" }]}
               height={220}
               formatter={(value: number) => fmtScore(value)}
             />
@@ -281,7 +281,7 @@ export default function SentimentTrends() {
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
                         <div
                           className="h-full rounded-full"
-                          style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#39D98A" : "#FF5C67" }}
+                          style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#22C55E" : "#F43F5E" }}
                         />
                       </div>
                     </div>

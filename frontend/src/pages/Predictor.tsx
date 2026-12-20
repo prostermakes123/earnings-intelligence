@@ -82,15 +82,15 @@ function EquityChart({ result }: { result: PredictorResult }) {
     [result],
   );
   const fmt = (value: any) => (Array.isArray(value) ? `${value[0].toFixed(2)}× – ${value[1].toFixed(2)}×` : `${Number(value).toFixed(3)}×`);
-  const axis = { fill: "#91A0A5", fontSize: 11, fontFamily: "Inter, sans-serif" };
+  const axis = { fill: "#94A3B8", fontSize: 11, fontFamily: "Inter, sans-serif" };
   return (
     <div style={{ height: 320 }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-          <CartesianGrid stroke="#1c262a" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey="label" tick={axis} axisLine={false} tickLine={false} minTickGap={48} />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={["auto", "auto"]} width={54} tickFormatter={(v) => `${Number(v).toFixed(1)}×`} />
-          <Tooltip content={<ChartTooltip formatter={fmt} />} cursor={{ stroke: "#2c3b41", strokeDasharray: "3 3" }} />
+          <Tooltip content={<ChartTooltip formatter={fmt} />} cursor={{ stroke: "#2A3B55", strokeDasharray: "3 3" }} />
           <Area dataKey="mc_band" name="Monte Carlo 5–95%" stroke="none" fill={STRATEGY} fillOpacity={0.1} isAnimationActive={false} />
           <Line dataKey="mc_median" name="Monte Carlo median" stroke={STRATEGY} strokeOpacity={0.55} strokeDasharray="4 4" strokeWidth={1.2} dot={false} isAnimationActive={false} />
           <Line dataKey="buy_and_hold" name="Buy & hold" stroke={BENCHMARK} strokeWidth={1.7} dot={false} isAnimationActive={false} />

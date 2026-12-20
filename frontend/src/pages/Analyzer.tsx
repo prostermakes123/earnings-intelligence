@@ -392,7 +392,7 @@ export default function Analyzer() {
                 type="checkbox"
                 checked={replace}
                 onChange={(event) => setReplace(event.target.checked)}
-                className="h-3.5 w-3.5 rounded border-line bg-base accent-[#42DCA0]"
+                className="h-3.5 w-3.5 rounded border-line bg-base accent-[#14B8A6]"
               />
               Replace an existing transcript for this quarter
             </label>

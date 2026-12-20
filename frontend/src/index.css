@@ -1,18 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-base: #080b0d;
-  --color-surface: #101619;
-  --color-panel: #151d20;
-  --color-line: #263238;
-  --color-line-soft: #1c262a;
-  --color-accent: #42dca0;
-  --color-pos: #39d98a;
-  --color-neg: #ff5c67;
+  --color-base: #0B1220;
+  --color-surface: #111C2E;
+  --color-panel: #162338;
+  --color-line: #23324A;
+  --color-line-soft: #1B2940;
+  --color-accent: #14B8A6;
+  --color-accent-light: #5EEAD4;
+  --color-pos: #22C55E;
+  --color-neg: #F43F5E;
   --color-neu: #e7c84b;
-  --color-ink: #f3f5f5;
-  --color-muted: #91a0a5;
-  --color-faint: #5d6c71;
+  --color-ink: #F8FAFC;
+  --color-muted: #94A3B8;
+  --color-faint: #64748B;
 
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -24,27 +25,23 @@
   }
   body {
     @apply bg-base text-ink font-sans antialiased;
-    background-image:
-      radial-gradient(1100px 500px at 78% -8%, rgba(66, 220, 160, 0.055), transparent 60%),
-      radial-gradient(800px 420px at 8% 0%, rgba(66, 220, 160, 0.025), transparent 55%);
-    background-attachment: fixed;
   }
   ::selection {
-    background: rgba(66, 220, 160, 0.25);
+    background: rgba(20, 184, 166, 0.25);
   }
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: #0b0f11;
+    background: #0A101C;
   }
   ::-webkit-scrollbar-thumb {
-    background: #263238;
+    background: #23324A;
     border-radius: 6px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #35474d;
+    background: #33465F;
   }
   input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(0.7);
@@ -54,10 +51,10 @@
 
 @layer components {
   .panel {
-    @apply bg-panel border border-line rounded-xl;
+    @apply bg-panel border border-line rounded-lg;
   }
   .panel-flat {
-    @apply bg-surface border border-line rounded-xl;
+    @apply bg-surface border border-line rounded-lg;
   }
   .label {
     @apply text-[11px] uppercase tracking-[0.14em] text-muted;
@@ -98,7 +95,7 @@
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #151d20 0%, #1d272b 50%, #151d20 100%);
+  background: linear-gradient(90deg, #162338 0%, #1D2B42 50%, #162338 100%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
 }

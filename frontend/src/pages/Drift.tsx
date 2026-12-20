@@ -69,7 +69,7 @@ export default function Drift() {
               step={0.01}
               value={value}
               onChange={(event) => setThreshold(Number(event.target.value))}
-              className="h-1 w-40 cursor-pointer appearance-none rounded-full bg-line accent-[#42DCA0]"
+              className="h-1 w-40 cursor-pointer appearance-none rounded-full bg-line accent-[#14B8A6]"
               aria-label="Drift threshold"
             />
             <span className="num w-12 rounded border border-line bg-base/50 px-2 py-1 text-center text-[12px] text-ink">
