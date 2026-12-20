@@ -19,6 +19,7 @@ import Budgeting from "./pages/Budgeting";
 import NetWorth from "./pages/NetWorth";
 import Alerts from "./pages/Alerts";
 import Briefings from "./pages/Briefings";
+import PaperTrading from "./pages/PaperTrading";
 import Companies from "./pages/Companies";
 import CompanyProfile from "./pages/CompanyProfile";
 import Analyzer from "./pages/Analyzer";
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="networth" element={<NetWorth />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="briefings" element={<Briefings />} />
+        <Route path="paper/:tab?" element={<PaperTrading />} />
         <Route path="historical" element={<Historical />} />
         <Route path="settings" element={<Settings />} />
         {/* Research tools from the original transcript-analysis app */}
