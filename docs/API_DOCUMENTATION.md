@@ -31,7 +31,7 @@ curl -X POST http://127.0.0.1:8000/api/quant/black-scholes -H "Content-Type: app
 
 ## Endpoint reference (generated from the OpenAPI schema)
 
-157 operations.
+159 operations.
 
 
 ### alerts and briefings
@@ -87,6 +87,8 @@ curl -X POST http://127.0.0.1:8000/api/quant/black-scholes -H "Content-Type: app
 | GET | `/api/news/status` | — | Status |
 | GET | `/api/news/upcoming` | — | Upcoming |
 | POST | `/api/news/upcoming/refresh` | — | Refresh Upcoming |
+| POST | `/api/news/analyze/{ticker}` | refresh | Pre-earnings news analysis for any US stock (cached for an hour; `refresh=true` re-runs) |
+| GET | `/api/news/symbols` | q | Search US-listed stocks by ticker or company name |
 
 ### macro
 

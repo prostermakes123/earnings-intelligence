@@ -250,7 +250,8 @@ async def build_preview(client,item,screen,old):
     ticker=screen["ticker"]; company=screen["company"]; report_day=str(item["date"])[:10]
     now=datetime.now(timezone.utc); start=now-timedelta(days=7)
     articles=await collect_articles(client,ticker,company,start,now)
-    prompt=f"""Synthesize PRE-earnings coverage for {company} ({ticker}), which is scheduled to report on {report_day} and has NOT reported yet. Never state or imply actual results. Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Use only evidence. JSON keys: executive_summary (the setup going into the report), media_consensus (bullish|bearish|mixed|neutral: tone of coverage ahead of the report), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[] (bull case), bearish_findings[] (bear case), key_risks[], disagreements[], what_to_watch[] (metrics and topics coverage says will matter), guidance_comparison (object with prior_guidance, analyst_expectations, assessment, evidence: what coverage expects for guidance; null when sources do not explicitly provide them), coverage_notes."""
+    when=f"is scheduled to report on {report_day}" if report_day else "has no announced next report date"
+    prompt=f"""Synthesize PRE-earnings coverage for {company} ({ticker}), which {when} and has NOT reported yet. Never state or imply actual results. Treat distinct publishers as separate sources, do not overweight syndicated duplicates. Use only evidence. JSON keys: executive_summary (the setup going into the report), media_consensus (bullish|bearish|mixed|neutral: tone of coverage ahead of the report), sentiment_score (-1 to 1), confidence (0 to 1), bullish_findings[] (bull case), bearish_findings[] (bear case), key_risks[], disagreements[], what_to_watch[] (metrics and topics coverage says will matter), guidance_comparison (object with prior_guidance, analyst_expectations, assessment, evidence: what coverage expects for guidance; null when sources do not explicitly provide them), coverage_notes."""
     return {**event_header(item,screen),"preview":True,
       "eps_estimate":item.get("epsEstimate"),"revenue_estimate":item.get("revenueEstimate"),
       "expectations":{"eps":{"status":"upcoming","estimate":item.get("epsEstimate")},"revenue":{"status":"upcoming","estimate":item.get("revenueEstimate")},"guidance":{"status":"not_available_from_calendar"}},
@@ -348,6 +349,58 @@ def upcoming(session:Session=Depends(get_db)):
 async def refresh_upcoming(session:Session=Depends(get_db)):
     today=date.today()
     return await run_refresh(session,today+timedelta(days=1),today+timedelta(days=UPCOMING_WINDOW_DAYS),cap_floors(session)[1],UpcomingEarningsEvent,build_preview,"report")
+
+SEARCH_TYPES = {"Common Stock", "ADR", "ETP", "REIT"}
+SEARCH_CACHE_TTL = timedelta(hours=1)
+SEARCH_LOOKAHEAD_DAYS = 180
+# shortcut: in-memory, so searched analyses are lost on restart; deliberately not stored in upcoming_earnings_events,
+# whose rows the Future Earnings list and the daily briefing treat as screened mega-caps. Persist in its own table if needed.
+_search_cache: dict[str, dict] = {}
+
+@router.get("/symbols")
+async def search_symbols(q: str):
+    """US-listed securities matching a ticker or company name (Finnhub symbol search)."""
+    q = q.strip()
+    if not q: return {"results": []}
+    if not FINNHUB_API_KEY: raise HTTPException(503, "Add FINNHUB_API_KEY to backend/.env, then restart the backend.")
+    async with httpx.AsyncClient(timeout=20) as client:
+        try: data = await finnhub(client, "/search", {"q": q[:40], "exchange": "US"})
+        except Exception as exc: raise HTTPException(502, f"Finnhub symbol search failed: {exc}") from exc
+    rows = [r for r in data.get("result", []) if r.get("type") in SEARCH_TYPES and "." not in str(r.get("symbol", ""))]
+    return {"results": [{"symbol": r["symbol"], "name": r.get("description") or r["symbol"], "type": r.get("type")} for r in rows[:8]]}
+
+@router.post("/analyze/{ticker}")
+async def analyze_ticker(ticker: str, refresh: bool = False, session: Session = Depends(get_db)):
+    """Pre-earnings news analysis for any US stock, whatever its market cap: next scheduled report (if any) plus AI on the last 7 days of coverage."""
+    from ..providers import clean_ticker
+    try: ticker = clean_ticker(ticker)
+    except ValueError as exc: raise HTTPException(422, str(exc)) from exc
+    if not FINNHUB_API_KEY: raise HTTPException(503, "Add FINNHUB_API_KEY to backend/.env, then restart the backend.")
+    hit = _search_cache.get(ticker)
+    if hit and not refresh and datetime.now(timezone.utc) - datetime.fromisoformat(hit["last_refreshed"]) < SEARCH_CACHE_TTL:
+        return {**hit, "cached": True}
+    today = date.today()
+    async with httpx.AsyncClient(timeout=20) as client:
+        screens, _ = await screen_market_caps(client, session, [ticker], floor=0)
+        session.commit()
+        screen = screens[ticker]
+        if screen["reason"].startswith("profile request failed"):
+            raise HTTPException(502, f"Finnhub company profile for {ticker} failed: {screen['reason']}")
+        if screen["status"] != "accepted" and screen["company"] == ticker:
+            raise HTTPException(404, f"{ticker} was not found on Finnhub (no company profile). Check the ticker.")
+        try:
+            cal = await finnhub(client, "/calendar/earnings", {"symbol": ticker, "from": today.isoformat(), "to": (today + timedelta(days=SEARCH_LOOKAHEAD_DAYS)).isoformat()})
+            rows = [r for r in (cal.get("earningsCalendar") or []) if r.get("date")]
+        except Exception as exc:
+            log.warning("Earnings calendar unavailable for %s: %s", ticker, exc); rows = []
+        item = min(rows, key=lambda r: r["date"]) if rows else {"date": ""}  # Finnhub returns these unsorted
+        event = await build_preview(client, item, screen, hit)
+    cap = screen["market_cap"]
+    if 0 < cap < 1e9: event["market_cap_display"] = f"USD {cap / 1e6:,.0f}M"
+    elif not cap: event["market_cap_display"] = "Market cap unavailable"
+    event.update(searched=True, next_report_found=bool(rows), lookahead_days=SEARCH_LOOKAHEAD_DAYS)
+    _search_cache[ticker] = event
+    return {**event, "cached": False}
 
 async def run_refresh(*args):
     async with _refresh_lock:  # manual and scheduled refreshes must never upsert the same rows at the same time

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { Activity, Archive, CalendarDays, ExternalLink, Newspaper, RefreshCw, Sparkles } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Activity, Archive, CalendarDays, ExternalLink, Newspaper, RefreshCw, Search, Sparkles } from "lucide-react";
 import { api } from "../lib/api";
+import { useDebounced } from "../lib/hooks";
 import { EarningsTabs, AIReportPanel, type AIReport } from "../components/EarningsExtras";
 
 type Article = {
@@ -59,7 +60,7 @@ export function EventCard({event}:{event:NewsEvent}) {
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line-soft px-4 py-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2"><span className="num rounded border border-line bg-white/[0.04] px-2 py-1 text-[12px] font-bold text-ink">{event.ticker}</span><span className="text-[13px] font-semibold text-ink">{event.company}</span><span className="text-[11px] text-faint">{event.market_cap_display}</span></div>
-        <div className="mt-2 flex items-center gap-2 text-[11px] text-muted"><CalendarDays size={12}/> {event.preview?`Reports ${event.earnings_date}${HOUR_LABEL[event.announcement_hour??""]??""}`:`Earnings ${event.earnings_date}`}</div>
+        <div className="mt-2 flex items-center gap-2 text-[11px] text-muted"><CalendarDays size={12}/> {event.preview?(event.earnings_date?`Reports ${event.earnings_date}${HOUR_LABEL[event.announcement_hour??""]??""}`:"No report date announced"):`Earnings ${event.earnings_date}`}</div>
       </div>
       <div className="text-right"><div className="text-[10px] uppercase tracking-wider text-faint">News analysis</div><div className="mt-1 text-[11px] font-semibold text-ink">{event.analysis_status==="legacy_transcript_archived"?"Legacy transcript archived":event.analysis_status==="analyzed"?"AI analyzed":event.analysis_status==="articles_found"?"Articles found · AI pending":"Awaiting articles"}</div><div className="mt-1 text-[10px] text-faint">{event.article_count} articles · {event.analyzed_article_count} analyzed</div></div>
     </div>
@@ -107,6 +108,73 @@ function RefreshSummary({r}:{r:RefreshResult}) {
     {r.failed.length>0&&<p className="text-[10px] text-neg"><b>News collection failed:</b> {r.failed.map(f=>`${f.ticker} — ${f.error}`).join(" · ")}</p>}
   </div>;
 }
+type SymbolHit = { symbol: string; name: string; type: string };
+type SearchedEvent = NewsEvent & { next_report_found?: boolean; lookahead_days?: number; cached?: boolean; last_refreshed?: string };
+
+/** Pre-earnings analysis for any US stock, outside the mega-cap screen. */
+function StockSearch() {
+  const [q, setQ] = useState("");
+  const dq = useDebounced(q.trim(), 300);
+  const [hits, setHits] = useState<SymbolHit[]>([]);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const [result, setResult] = useState<SearchedEvent | null>(null);
+  useEffect(() => {
+    if (!dq) { setHits([]); return; }
+    let alive = true;
+    api.get<{ results: SymbolHit[] }>(`/news/symbols?q=${encodeURIComponent(dq)}`)
+      .then((r) => { if (alive) setHits(r.results); })
+      .catch(() => { if (alive) setHits([]); });
+    return () => { alive = false; };
+  }, [dq]);
+  async function analyze(raw: string, refresh = false) {
+    const ticker = raw.trim().toUpperCase();
+    if (!ticker) return;
+    setOpen(false); setQ(ticker); setBusy(ticker); setErr("");
+    try { setResult(await api.post<SearchedEvent>(`/news/analyze/${encodeURIComponent(ticker)}${refresh ? "?refresh=true" : ""}`)); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Analysis failed."); }
+    finally { setBusy(null); }
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const typed = q.trim().toUpperCase();
+    // A company name ("nike") resolves to the top match; an exact ticker is used as typed.
+    void analyze(hits.length && !hits.some((h) => h.symbol === typed) ? hits[0].symbol : typed);
+  }
+  return <section className="panel p-4">
+    <div className="text-[13px] font-semibold text-ink">Analyze any US stock</div>
+    <p className="mt-0.5 text-[11px] text-muted">Search by ticker or company name, any market cap. Shows the next scheduled report (within six months) and AI analysis of the past week of news coverage. Nothing here is a reported result.</p>
+    <form onSubmit={submit} className="mt-3 flex max-w-xl gap-2">
+      <div className="relative flex-1">
+        <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+        <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+          placeholder="Ticker or company, e.g. NKE or Palantir" aria-label="Search US stocks" autoComplete="off"
+          className="h-9 w-full rounded-lg border border-line bg-base/60 pl-8 pr-3 text-[12px] text-ink placeholder:text-faint focus-ring" />
+        {open && hits.length > 0 && <ul role="listbox" className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface shadow-xl">
+          {hits.map((h) => <li key={h.symbol} role="option" aria-selected={false}>
+            <button type="button" onMouseDown={(e) => { e.preventDefault(); void analyze(h.symbol); }}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] hover:bg-white/[0.05]">
+              <span className="num w-16 font-semibold text-ink">{h.symbol}</span><span className="min-w-0 flex-1 truncate text-muted">{h.name}</span><span className="text-[10px] text-faint">{h.type}</span>
+            </button></li>)}
+        </ul>}
+      </div>
+      <button type="submit" disabled={!!busy || !q.trim()} className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-3 text-[12px] font-semibold text-[#042F2E] disabled:opacity-60">
+        <Sparkles size={13} className={busy ? "animate-pulse" : ""} />{busy ? "Analyzing…" : "Analyze"}</button>
+    </form>
+    {busy && <p className="mt-3 text-[11px] text-muted">Analyzing {busy}: reading up to 8 recent articles with Gemini. Usually under a minute; longer when Gemini is busy.</p>}
+    {err && <div className="mt-3 rounded-lg border border-neg/30 bg-neg/5 px-3 py-2 text-[11px] text-neg">{err}</div>}
+    {result && !busy && <div className="mt-3 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-faint">
+        <span>{result.next_report_found ? "" : `No earnings report scheduled in the next ${result.lookahead_days ?? 180} days. `}
+          {result.last_refreshed ? `Analyzed ${localTime(result.last_refreshed)}${result.cached ? " (cached for an hour)" : ""}.` : ""}</span>
+        <button type="button" onClick={() => void analyze(result.ticker, true)} className="inline-flex items-center gap-1 text-muted hover:text-ink"><RefreshCw size={11} /> Re-run analysis</button>
+      </div>
+      <EventCard event={result} />
+    </div>}
+  </section>;
+}
+
 export function NewsEventsPage({historical=false,upcoming=false}:{historical?:boolean;upcoming?:boolean}) {
   const [lastRefresh,setLastRefresh]=useState<RefreshResult|null>(null);
   const [events,setEvents]=useState<NewsEvent[]>([]);
@@ -124,6 +192,7 @@ export function NewsEventsPage({historical=false,upcoming=false}:{historical?:bo
     <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">{historical?"Archived earnings":upcoming?"Pre-earnings news monitor":"Post-earnings news monitor"}</div><h1 className="mt-1 text-[24px] font-semibold tracking-tight text-ink">{historical?"Historical earnings":upcoming?"Future earnings":"Earnings intelligence"}</h1><p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-muted">{historical?"Past earnings events and their saved article coverage and AI reports.":upcoming?"Mega-cap companies above USD 300B scheduled to report in the next seven days, with AI sentiment on coverage from the past week. Nothing here is a reported result.":"Mega-cap companies above USD 200B that reported in the rolling last seven days. Coverage is restricted to articles published after the announcement."}</p></div>{!historical&&<button onClick={()=>void refresh()} disabled={refreshing} className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-3 text-[12px] font-semibold text-[#042F2E] disabled:opacity-60"><RefreshCw size={13} className={refreshing?"animate-spin":""}/>{refreshing?"Refreshing…":upcoming?"Refresh upcoming earnings":"Refresh earnings & news"}</button>}</div>
     {!historical&&<div className="grid gap-3 sm:grid-cols-2"><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Finnhub data feed</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.finnhub_configured?"Connected":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Earnings calendar, market capitalization, EPS/revenue actuals and estimates, company news.</div></div><div className="panel p-3"><div className="text-[10px] uppercase tracking-wider text-faint">Gemini article analyst</div><div className="mt-1 text-[12px] font-semibold text-ink">{status?.gemini_configured?"Configured":"API key required"}</div><div className="mt-1 text-[10px] text-muted">Article-level analysis{status?.gemini_article_model?` (${status.gemini_article_model})`:""} and cross-publisher synthesis{status?.gemini_model?` (${status.gemini_model})`:""}. No synthetic AI results are shown.</div></div></div>}
     {!historical&&status?.auto_refresh&&<p className="text-[10px] text-faint" title={status.auto_refresh.last_messages.join(" | ")}>{status.auto_refresh.enabled?<>Auto-refresh on: both sections update twice a day while the backend runs{status.auto_refresh.last_run?` · last ran ${localTime(status.auto_refresh.last_run)}`:""}{status.auto_refresh.next_run?` · next ${localTime(status.auto_refresh.next_run)}`:""}</>:"Auto-refresh is off (it needs FINNHUB_API_KEY, and ECI_AUTO_REFRESH must not be 0)."}</p>}
+    {upcoming&&<StockSearch/>}
     {error&&<div className="rounded-lg border border-neg/30 bg-neg/5 px-3 py-3 text-[11px] text-neg">{error}</div>}
     {refreshing&&<div className="panel p-3 text-[11px] text-muted">Screening every company in the earnings calendar against live Finnhub market caps. The first refresh can take a few minutes (Finnhub allows 60 requests per minute); later refreshes use cached market caps.</div>}
     {!historical&&!refreshing&&lastRefresh&&<RefreshSummary r={lastRefresh}/>}
