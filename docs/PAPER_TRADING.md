@@ -77,6 +77,8 @@ All of these are kept permanently, including after a reset:
 - `paper_orders`: unique idempotency keys, so the same entry can't be placed twice in a session, even across restarts.
 - `paper_agent_logs` and `paper_risk_events`.
 
+**Daily summary.** 15 minutes after each session closes, the agent posts one Notification (the bell icon; it links to Trade History) with equity, day P/L, every fill, decision counts with the top rejection reasons, and risk events. It is also emailed when SMTP is configured (`SMTP_HOST` and `ALERT_EMAIL_TO` in `backend/.env`). Nothing is sent on days the agent was stopped and had no fills.
+
 After every cycle, the account is reconciled: cash and realized P/L must match the trade ledger.
 
 Trade History exports CSV with `/api/paper-trading/trades?format=csv` (same filters as the page).

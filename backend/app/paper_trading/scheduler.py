@@ -19,7 +19,7 @@ from sqlalchemy import select
 
 from ..db import SessionLocal
 from ..fin_models import utcnow
-from . import engine, market_scanner as ms, order_executor as ox, portfolio_manager as pm
+from . import daily_summary, engine, market_scanner as ms, order_executor as ox, portfolio_manager as pm
 from .config import agent_row, load
 from .models import PaperOrder
 from .trade_logger import activity, risk_event
@@ -166,6 +166,11 @@ def tick(data=None, ai_review=None, now: datetime | None = None) -> str:
     global _resumed_logged
     now = now or utcnow()
     with SessionLocal() as session:
+        try:
+            daily_summary.send_if_due(session, now)
+        except Exception:
+            session.rollback()
+            log.exception("Paper trading daily summary failed")
         row = agent_row(session)
         if row.state in ("STOPPED", "STARTING"):
             return "idle"

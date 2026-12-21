@@ -408,3 +408,28 @@ def test_settings_validation(session):
         save(session, {"margin": True})
     assert save(session, {"max_open_positions": 5})["max_open_positions"] == 5
     assert load(session)["max_open_positions"] == 5 and agent_row(session).state == "STOPPED"
+
+
+# ------------------------------------------------------------------ daily summary
+
+def test_daily_summary_sent_once_after_close(session):
+    from app.models import Notification
+    from app.paper_trading import daily_summary
+    scheduler.start(session)
+    acct = pm.ensure_account(session)
+    buy(session, acct, qty=10, price=100.0)
+    sell(session, acct, qty=10, price=110.0)
+    assert daily_summary.send_if_due(session, datetime(2026, 12, 21, 20, 30), email=False) is None   # 15:30 ET: still open
+    assert daily_summary.send_if_due(session, datetime(2026, 12, 21, 21, 5), email=False) is None    # 16:05 ET: too soon after close
+    s = daily_summary.send_if_due(session, datetime(2026, 12, 21, 21, 20), email=False)             # 16:20 ET
+    assert s and s["fills"] == 2 and "SELL 10 AAA" in s["text"] and "simulated" in s["text"]
+    assert daily_summary.send_if_due(session, datetime(2026, 12, 21, 23, 0), email=False) is None    # never twice
+    n = session.scalars(select(Notification)).all()
+    assert len(n) == 1 and n[0].notification_type == "paper_daily_summary:2026-12-21" and n[0].link == "/paper/history"
+    assert daily_summary.send_if_due(session, datetime(2026, 12, 19, 22, 0), email=False) is None    # Saturday: no session
+
+
+def test_daily_summary_skipped_when_idle(session):
+    from app.paper_trading import daily_summary
+    pm.ensure_account(session)  # agent STOPPED, no fills
+    assert daily_summary.send_if_due(session, datetime(2026, 12, 21, 21, 20), email=False) is None
