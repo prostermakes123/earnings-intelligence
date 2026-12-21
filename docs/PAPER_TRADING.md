@@ -96,7 +96,7 @@ Anything with fewer than 30 closed trades is flagged as too small a sample.
 
 ## Limits to know
 
-- The NYSE holiday calendar is hardcoded for 2026–2027. For later years the agent treats the market as closed and won't trade until `CALENDAR_YEARS` in `paper_trading/market_scanner.py` is extended.
+- Market holidays and 1 PM early closes are calculated from NYSE's rules for any year. Unscheduled closures (national days of mourning, storms) can't be predicted; on those days quotes stop updating, so the stale-price check blocks every fill.
 - Sectors come from the Finnhub industry classification, which is finer than GICS. The 25% sector limit is therefore applied to narrower groups.
 - Earnings momentum uses the fiscal quarter-end date as a proxy for the report date.
 - Quotes come from the free Yahoo chart API and can lag. Anything older than 20 minutes is refused.

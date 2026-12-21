@@ -373,7 +373,8 @@ def test_market_calendar():
     assert not ms.market_status(datetime(2026, 12, 21, 14, 0))["open"]          # 09:00 New York
     assert ms.market_status(datetime(2026, 12, 21, 14, 35), SETTINGS)["open"] and not ms.market_status(datetime(2026, 12, 21, 14, 35), SETTINGS)["trading_window"]
     assert not ms.market_status(datetime(2026, 12, 24, 18, 30))["open"]         # 13:30 on an early-close day
-    assert not ms.market_status(datetime(2028, 3, 1, 15, 0))["open"]            # unknown calendar year: refuse
+    assert ms.market_status(datetime(2028, 3, 1, 15, 0))["open"]                # rule-based calendar: no year limit
+    assert not ms.market_status(datetime(2028, 4, 14, 15, 0))["open"]           # Good Friday 2028
 
 
 def test_indicators_hand_values():
@@ -433,3 +434,24 @@ def test_daily_summary_skipped_when_idle(session):
     from app.paper_trading import daily_summary
     pm.ensure_account(session)  # agent STOPPED, no fills
     assert daily_summary.send_if_due(session, datetime(2026, 12, 21, 21, 20), email=False) is None
+
+
+def test_holiday_rules_match_published_nyse_calendars():
+    d = date
+    published = {  # NYSE holiday schedules (2025 excludes the unscheduled Jan 9 closure)
+        2022: {d(2022, 1, 17), d(2022, 2, 21), d(2022, 4, 15), d(2022, 5, 30), d(2022, 6, 20), d(2022, 7, 4), d(2022, 9, 5),
+               d(2022, 11, 24), d(2022, 12, 26)},  # Jan 1 on a Saturday: not observed
+        2025: {d(2025, 1, 1), d(2025, 1, 20), d(2025, 2, 17), d(2025, 4, 18), d(2025, 5, 26), d(2025, 6, 19), d(2025, 7, 4),
+               d(2025, 9, 1), d(2025, 11, 27), d(2025, 12, 25)},
+        2026: {d(2026, 1, 1), d(2026, 1, 19), d(2026, 2, 16), d(2026, 4, 3), d(2026, 5, 25), d(2026, 6, 19), d(2026, 7, 3),
+               d(2026, 9, 7), d(2026, 11, 26), d(2026, 12, 25)},
+        2027: {d(2027, 1, 1), d(2027, 1, 18), d(2027, 2, 15), d(2027, 3, 26), d(2027, 5, 31), d(2027, 6, 18), d(2027, 7, 5),
+               d(2027, 9, 6), d(2027, 11, 25), d(2027, 12, 24)},
+    }
+    for year, days in published.items():
+        assert ms.holidays(year) == days, year
+    assert ms.early_closes(2025) == {d(2025, 7, 3), d(2025, 11, 28), d(2025, 12, 24)}
+    assert ms.early_closes(2026) == {d(2026, 11, 27), d(2026, 12, 24)}
+    assert ms.early_closes(2027) == {d(2027, 11, 26)}
+    assert ms.holidays(2028) >= {d(2028, 1, 17), d(2028, 4, 14), d(2028, 7, 4), d(2028, 12, 25)}
+    assert all(h.weekday() < 5 and h.year == y for y in range(2022, 2101) for h in ms.holidays(y))

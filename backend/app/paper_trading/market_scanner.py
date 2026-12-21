@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, time, timedelta, timezone
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -14,13 +15,61 @@ from ..fin_models import NewsArticle, SecurityMetrics, WatchlistEntry
 
 ET = ZoneInfo("America/New_York")
 OPEN, CLOSE, EARLY_CLOSE = time(9, 30), time(16, 0), time(13, 0)
-# shortcut: NYSE holiday calendar hardcoded for 2026-2027; extend each year (the agent refuses to trade on unknown years).
-HOLIDAYS = {date(2026, 1, 1), date(2026, 1, 19), date(2026, 2, 16), date(2026, 4, 3), date(2026, 5, 25), date(2026, 6, 19),
-            date(2026, 7, 3), date(2026, 9, 7), date(2026, 11, 26), date(2026, 12, 25),
-            date(2027, 1, 1), date(2027, 1, 18), date(2027, 2, 15), date(2027, 3, 26), date(2027, 5, 31), date(2027, 6, 18),
-            date(2027, 7, 5), date(2027, 9, 6), date(2027, 11, 25), date(2027, 12, 24)}
-EARLY_CLOSES = {date(2026, 11, 27), date(2026, 12, 24), date(2027, 11, 26)}
-CALENDAR_YEARS = {2026, 2027}
+MON, THU = 0, 3
+
+
+def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
+    """n-th given weekday of the month; n = -1 for the last one."""
+    if n > 0:
+        first = date(year, month, 1)
+        return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+    last = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def _easter(year: int) -> date:
+    """Gregorian Easter Sunday (anonymous Gregorian algorithm)."""
+    a, (b, c) = year % 19, divmod(year, 100)
+    d, e = divmod(b, 4)
+    g = (b - (b + 8) // 25 + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7  # noqa: E741
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return date(year, month, day + 1)
+
+
+def _observed(d: date) -> date:
+    """A holiday on Saturday is observed on Friday, on Sunday the following Monday."""
+    return d - timedelta(days=1) if d.weekday() == 5 else d + timedelta(days=1) if d.weekday() == 6 else d
+
+
+# shortcut: rules cover the regular NYSE calendar only; unscheduled closures (national days of mourning, storms) are not
+# known in advance. On such a day quotes stop updating, so the stale-price check still blocks every fill.
+@lru_cache(maxsize=None)
+def holidays(year: int) -> frozenset[date]:
+    days = {_nth_weekday(year, 1, MON, 3),             # Martin Luther King Jr. Day
+            _nth_weekday(year, 2, MON, 3),             # Washington's Birthday
+            _easter(year) - timedelta(days=2),         # Good Friday
+            _nth_weekday(year, 5, MON, -1),            # Memorial Day
+            _observed(date(year, 7, 4)),               # Independence Day
+            _nth_weekday(year, 9, MON, 1),             # Labor Day
+            _nth_weekday(year, 11, THU, 4),            # Thanksgiving
+            _observed(date(year, 12, 25))}             # Christmas
+    if year >= 2022:
+        days.add(_observed(date(year, 6, 19)))         # Juneteenth
+    if date(year, 1, 1).weekday() != 5:                # NYSE rule: New Year's on a Saturday is not observed the Friday before
+        days.add(_observed(date(year, 1, 1)))
+    return frozenset(days)
+
+
+@lru_cache(maxsize=None)
+def early_closes(year: int) -> frozenset[date]:
+    """1 PM closes: the day after Thanksgiving, and July 3 / December 24 when they fall Monday to Thursday."""
+    days = {_nth_weekday(year, 11, THU, 4) + timedelta(days=1)}
+    days |= {d for d in (date(year, 7, 3), date(year, 12, 24)) if d.weekday() <= THU}
+    return frozenset(days)
 
 BROAD_ETFS = {"SPY": "ETF: US large cap", "QQQ": "ETF: Nasdaq-100", "IWM": "ETF: US small cap", "DIA": "ETF: Dow 30"}
 SECTOR_ETFS = {"XLK": "Technology", "XLF": "Financials", "XLV": "Health Care", "XLY": "Consumer Discretionary", "XLP": "Consumer Staples",
@@ -36,13 +85,11 @@ def market_status(now: datetime, settings: dict | None = None) -> dict:
     local = now.replace(tzinfo=timezone.utc).astimezone(ET)
     day = local.date()
     out = {"session_date": day.isoformat(), "time_et": local.strftime("%Y-%m-%d %H:%M %Z"), "open": False, "trading_window": False}
-    if day.year not in CALENDAR_YEARS:
-        return {**out, "reason": f"No market holiday calendar for {day.year}; trading disabled until it is added"}
     if local.weekday() >= 5:
         return {**out, "reason": "Weekend"}
-    if day in HOLIDAYS:
+    if day in holidays(day.year):
         return {**out, "reason": "Market holiday"}
-    close = EARLY_CLOSE if day in EARLY_CLOSES else CLOSE
+    close = EARLY_CLOSE if day in early_closes(day.year) else CLOSE
     open_dt, close_dt = datetime.combine(day, OPEN, ET), datetime.combine(day, close, ET)
     if not open_dt <= local < close_dt:
         return {**out, "reason": "Before the open" if local < open_dt else "After the close", "opens_at": open_dt.isoformat(), "closes_at": close_dt.isoformat()}

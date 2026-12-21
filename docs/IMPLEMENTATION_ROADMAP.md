@@ -49,6 +49,5 @@
 | Tax-lot accounting (FIFO, specific ID) | Average cost is the only method | Ledger structure supports adding lots |
 | Point-in-time constituents for backtests | Removes survivorship bias | Needs historical index membership data |
 | Code-splitting the frontend | The main bundle is about 600 kB | Lazy-load pages with `React.lazy` |
-| Extend the paper-trading NYSE calendar | Holidays are hardcoded for 2026–2027; later years are treated as closed | `CALENDAR_YEARS`, `HOLIDAYS`, `EARLY_CLOSES` in `paper_trading/market_scanner.py` |
 | Intraday bars for paper trading | Signals use daily bars plus the live price | Needs an intraday data source |
 | Scheduled email briefings | Briefings are in-app only | Reuse the SMTP alert sender |
