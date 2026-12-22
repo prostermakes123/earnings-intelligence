@@ -261,3 +261,9 @@ def test_predictor_rejects_short_history():
     import pytest
     with pytest.raises(ValueError):
         predictor.run_predictor(_bars(np.linspace(100, 110, 200)))
+
+
+def test_news_entities_are_decoded_at_the_source():
+    from app.providers import unescape_news
+    out = unescape_news([{"headline": "EIG&apos;s deal &amp; more", "summary": None, "url": "u"}])
+    assert out == [{"headline": "EIG's deal & more", "summary": "", "url": "u"}]

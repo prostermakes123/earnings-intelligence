@@ -8,6 +8,7 @@ when a live call fails, the last cached copy is served and marked stale instead 
 from __future__ import annotations
 
 import csv
+import html
 import io
 import json
 import logging
@@ -249,14 +250,19 @@ class FinnhubNews:
     name = "finnhub"
 
     def get_market_news(self, category: str = "general") -> list[dict]:
-        return cached(f"news:{category}", timedelta(minutes=15), "finnhub",
-                      lambda: market._finnhub("/news", {"category": category}) or [])
+        return unescape_news(cached(f"news:{category}", timedelta(minutes=15), "finnhub",
+                                    lambda: market._finnhub("/news", {"category": category}) or []))
 
     def get_company_news(self, symbol: str, days: int = 7) -> list[dict]:
         end = date.today()
         start = end - timedelta(days=days)
-        return cached(f"cnews:{symbol}:{start}", timedelta(hours=1), "finnhub",
-                      lambda: market._finnhub("/company-news", {"symbol": symbol, "from": start.isoformat(), "to": end.isoformat()}) or [])
+        return unescape_news(cached(f"cnews:{symbol}:{start}", timedelta(hours=1), "finnhub",
+                                    lambda: market._finnhub("/company-news", {"symbol": symbol, "from": start.isoformat(), "to": end.isoformat()}) or []))
+
+
+def unescape_news(items: list[dict]) -> list[dict]:
+    """Finnhub passes some publishers' HTML entities through (e.g. "EIG&apos;s"); decode them once, at the source."""
+    return [{**a, "headline": html.unescape(a.get("headline") or ""), "summary": html.unescape(a.get("summary") or "")} for a in items]
 
 
 # --------------------------------------------------------------------------- economy

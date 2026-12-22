@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import difflib
+import html
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -90,7 +91,8 @@ def store_articles(session: Session, items: list[dict], base: str, ticker: str |
 
 def article_out(a: NewsArticle, analysis: NewsAnalysis | None = None) -> dict:
     s = score_text(f"{a.headline}. {a.summary}")
-    return {"id": a.id, "headline": a.headline, "summary": a.summary, "source": a.source, "url": a.url,
+    # unescape: rows stored before providers.unescape_news still hold entities
+    return {"id": a.id, "headline": html.unescape(a.headline), "summary": html.unescape(a.summary), "source": a.source, "url": a.url,
             "categories": [c for c in a.category.split(",") if c], "tickers": [t for t in a.tickers.split(",") if t],
             "published_at": a.published_at.isoformat() + "Z", "fetched_at": a.fetched_at.isoformat() + "Z",
             "sentiment": {"label": s.label, "score": round(s.score, 3), "method": "lexicon on headline + provider summary"},
