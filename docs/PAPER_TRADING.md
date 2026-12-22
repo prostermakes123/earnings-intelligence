@@ -15,7 +15,7 @@ Each cycle (every 5 minutes while the agent runs) goes through these steps in or
 5. For the strongest candidates (strength × strategy weight):
    1. Re-confirm the live quote (not stale).
    2. Pre-check risk.
-   3. **AI review**: Gemini (`PAPER_AI_MODEL`, default `gemini-2.5-flash`) gets the computed indicators, fundamentals and recent headlines and returns strict JSON (verdict, confidence, risks, catalysts, facts used). The AI can only **veto**. It cannot pick tickers, size positions or override limits. Invalid JSON, an error, a missing key, an `oppose` or `neutral` verdict, or confidence below `ai_min_confidence` means no trade.
+   3. **AI review**: Gemini (`GEMINI_MODEL`, falling back to `GEMINI_ARTICLE_MODEL`; set `PAPER_AI_MODEL` to try another model first) gets the computed indicators, fundamentals and recent headlines and returns strict JSON (verdict, confidence, risks, catalysts, facts used). The AI can only **veto**. It cannot pick tickers, size positions or override limits. Invalid JSON, an error, a missing key, an `oppose` or `neutral` verdict, or confidence below `ai_min_confidence` means no trade.
    4. **Final risk check.**
    5. A limit BUY (day order) with a stop-loss and take-profit bracket, executed at once against the live quote.
 

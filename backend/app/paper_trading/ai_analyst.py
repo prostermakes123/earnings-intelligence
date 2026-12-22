@@ -6,7 +6,7 @@ import asyncio
 import json
 import os
 
-PAPER_AI_MODEL = os.getenv("PAPER_AI_MODEL", "gemini-2.5-flash")
+PAPER_AI_MODEL = os.getenv("PAPER_AI_MODEL", "")  # empty: use GEMINI_MODEL, then GEMINI_ARTICLE_MODEL
 VERDICTS = {"support", "oppose", "neutral"}
 
 PROMPT = """You are the research analyst for a SIMULATED (paper) trading agent. A deterministic strategy proposes the
@@ -55,7 +55,7 @@ def review(context: dict) -> dict:
     from ..ai import AINotConfigured, ask_json
     prompt = PROMPT + "\n\nDATA:\n" + json.dumps(context, default=str)[:30000]
     try:
-        raw, model = asyncio.run(ask_json(prompt, (PAPER_AI_MODEL,)))
+        raw, model = asyncio.run(ask_json(prompt, (PAPER_AI_MODEL,) if PAPER_AI_MODEL else ()))
     except AINotConfigured as exc:
         return {"valid": False, "error": str(exc)}
     except Exception as exc:
