@@ -15,6 +15,7 @@
   --color-neu: #9EA3A8;
   --color-warn: #F5B700;
   --color-info: #8FAFD6;
+  --color-watch: #B79CFF; /* "what to watch" headings; avoids green/orange, which mean bullish/bearish */
   --color-ink: #FFFFFF;
   --color-muted: #9BA0A6;
   --color-faint: #858A90; /* >= 4.9:1 on every surface incl. raised; #6B7075 failed AA */

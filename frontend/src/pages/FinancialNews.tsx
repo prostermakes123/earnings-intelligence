@@ -18,8 +18,10 @@ const LABELS: Record<string, string> = { all: "All", general: "General market", 
   consumer: "Consumer & retail", energy: "Energy", healthcare: "Healthcare", fed: "Federal Reserve", macro: "Macroeconomics", earnings: "Earnings" };
 
 // Same pattern as the earnings bull/bear blocks: heading on its own line, then prose or a bullet list.
-function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
-  return <div className={className}><div className="mb-1 text-[13px] font-semibold text-ink">{title}</div>{children}</div>;
+// Heading colours by role: blue = facts, amber = impact, violet = what to watch.
+const TONE = { fact: "text-info", impact: "text-warn", watch: "text-watch" } as const;
+function Section({ title, tone, children, className }: { title: string; tone: keyof typeof TONE; children: React.ReactNode; className?: string }) {
+  return <div className={className}><div className={cn("mb-1 text-[13px] font-semibold", TONE[tone])}>{title}</div>{children}</div>;
 }
 const Bullets = ({ items }: { items: string[] }) => items.length
   ? <ul className="list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-muted">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
@@ -42,11 +44,11 @@ function ArticleCard({ a, onAnalyzed }: { a: Article; onAnalyzed: (a: Article) =
       {a.summary && <p className="mt-1 line-clamp-2 text-[12px] text-muted">{a.summary}</p>}
       {s ? (
         <div className="mt-3 grid gap-x-6 gap-y-3 rounded-md bg-base/40 p-4 md:grid-cols-2">
-          <Section title="What happened"><p className="text-[13px] leading-relaxed text-muted">{s.what_happened}</p></Section>
-          <Section title="Why it matters"><p className="text-[13px] leading-relaxed text-muted">{s.why_it_matters}</p></Section>
-          <Section title="Affected"><Bullets items={[...(s.affected?.companies ?? []), ...(s.affected?.sectors ?? [])]} /></Section>
-          <Section title="Metrics affected"><Bullets items={s.metrics_affected ?? []} /></Section>
-          <Section title="Monitor next" className="md:col-span-2"><Bullets items={s.what_to_monitor ?? []} /></Section>
+          <Section title="What happened" tone="fact"><p className="text-[13px] leading-relaxed text-muted">{s.what_happened}</p></Section>
+          <Section title="Why it matters" tone="impact"><p className="text-[13px] leading-relaxed text-muted">{s.why_it_matters}</p></Section>
+          <Section title="Affected" tone="impact"><Bullets items={[...(s.affected?.companies ?? []), ...(s.affected?.sectors ?? [])]} /></Section>
+          <Section title="Metrics affected" tone="impact"><Bullets items={s.metrics_affected ?? []} /></Section>
+          <Section title="Monitor next" tone="watch" className="md:col-span-2"><Bullets items={s.what_to_monitor ?? []} /></Section>
           <p className="border-t border-line-soft pt-2 text-[12px] text-faint md:col-span-2">AI analysis ({a.analysis_model}) of the headline and provider summary only · AI sentiment {s.sentiment} · confidence {s.confidence}
             {s.event_timing ? ` · event timing stated: ${s.event_timing}` : " · event time not stated"}</p>
         </div>
@@ -86,12 +88,12 @@ export default function FinancialNews() {
         <Card title="AI digest" subtitle={`${digest.label} · ${digest.model}`} action={<button type="button" onClick={() => setDigest(null)} className="text-[12px] text-muted">Close</button>}>
           <p className="max-w-[75ch] text-[14px] leading-relaxed text-ink">{digest.summary}</p>
           <div className="mt-4 grid gap-x-6 gap-y-4 md:grid-cols-2">{(digest.themes ?? []).map((t) => (
-            <Section key={t.theme} title={t.theme}>
+            <Section key={t.theme} title={t.theme} tone="fact">
               <p className="text-[13px] leading-relaxed text-muted">{t.detail}{" "}
                 {(t.items ?? []).map((n) => { const a = digest.articles.find((x) => x.n === n); return a ? <a key={n} href={a.url} target="_blank" rel="noreferrer" title={a.headline} className="num text-[12px] text-accent hover:underline">[{n}]</a> : null; })}</p>
             </Section>
           ))}</div>
-          {(digest.watch_next?.length ?? 0) > 0 && <Section title="Watch next" className="mt-4 border-t border-line-soft pt-3"><Bullets items={digest.watch_next!} /></Section>}
+          {(digest.watch_next?.length ?? 0) > 0 && <Section title="Watch next" tone="watch" className="mt-4 border-t border-line-soft pt-3"><Bullets items={digest.watch_next!} /></Section>}
         </Card>
       )}
       <Card bodyClass="p-0">
