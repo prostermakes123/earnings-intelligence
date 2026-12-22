@@ -218,7 +218,9 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
           <tbody>
             {shown.map((row) => (
               <tr key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={cn("border-b border-line-soft last:border-0 row-hover", onRowClick && "cursor-pointer")}>
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row); } } : undefined}
+                className={cn("border-b border-line-soft last:border-0 row-hover", onRowClick && "cursor-pointer focus-visible:bg-white/[0.04]")}>
                 {visible.map((c) => (
                   <td key={c.key} className={cn("whitespace-nowrap px-3 py-1.5", c.align === "right" && "num text-right")}>
                     {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? dash)}
@@ -256,7 +258,7 @@ export function LineChartSimple({ data, xKey = "date", series, height = 260, yFo
           <YAxis tick={axis} axisLine={false} tickLine={false} width={64} domain={["auto", "auto"]} tickFormatter={(v) => yFormat(Number(v))} />
           <Tooltip content={<ChartTooltip formatter={(v: number) => yFormat(Number(v))} />} />
           {zero && <ReferenceLine y={0} stroke="#3A3E43" strokeDasharray="2 3" />}
-          {legend && series.length > 1 && <Legend wrapperStyle={{ fontSize: 11, color: "#9BA0A6" }} />}
+          {legend && series.length > 1 && <Legend wrapperStyle={{ fontSize: 12, color: "#9BA0A6" }} />}
           {series.map((s, i) => (
             <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color ?? PALETTE[i % PALETTE.length]} dot={false} strokeWidth={1.7}
               strokeDasharray={s.dashed ? "4 4" : undefined} isAnimationActive={false} connectNulls />

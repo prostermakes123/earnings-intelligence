@@ -1,3 +1,4 @@
+import { announce } from "../lib/announce";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Download, OctagonX, Pause, Play, RefreshCw, RotateCcw, Square } from "lucide-react";
@@ -58,6 +59,7 @@ const P = "/paper-trading";
 const SIM = "Simulated paper trading. No real orders are sent and no real money is used. Fill prices are simulated from live quotes with spread, slippage and fees.";
 const when = (s: string | null | undefined) => (s ? new Date(s).toLocaleString() : "—");
 const pct = (v: number | null | undefined) => frac(v, 2);
+const DONE: Record<string, string> = { start: "Agent started", pause: "Agent paused", resume: "Agent resumed", stop: "Agent stopped", cycle: "Cycle finished", "emergency-stop": "Emergency stop on" };
 const STATE_LABEL: Record<State, string> = { RUNNING: "Running", PAUSED: "Paused", ERROR: "Error", STOPPED: "Stopped", STARTING: "Starting" };
 const STATE_TONE: Record<State, "positive" | "warning" | "negative" | "muted" | "info"> = { RUNNING: "positive", PAUSED: "warning", ERROR: "negative", STOPPED: "muted", STARTING: "info" };
 const STATUS_TONE: Record<string, "positive" | "negative" | "warning" | "muted" | "info"> = { FILLED: "positive", REJECTED: "negative", PENDING: "info",
@@ -124,21 +126,24 @@ function Controls({ a, onDone }: { a: Account; onDone: () => void }) {
   const s = a.agent.state;
   const act = (path: string, ask?: string) => {
     if (ask && !confirm(ask)) return;
-    void run(async () => { await api.post(`${P}/${path}`); onDone(); });
+    void run(async () => { await api.post(`${P}/${path}`); announce(DONE[path] ?? "Done"); onDone(); });
   };
+  const halted = a.agent.emergency_stop;
+  // Only the actions that make sense in the current state are shown.
   return (
     <Card bodyClass="p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="primary" loading={busy} disabled={s === "RUNNING" || s === "PAUSED"} onClick={() => act("start")}><Play size={12} /> Start</Button>
-        <Button size="sm" loading={busy} disabled={s !== "RUNNING"} onClick={() => act("pause")}><Pause size={12} /> Pause</Button>
-        <Button size="sm" loading={busy} disabled={!(s === "PAUSED" || s === "ERROR") || a.agent.emergency_stop} onClick={() => act("resume")}><Play size={12} /> Resume</Button>
-        <Button size="sm" loading={busy} disabled={s === "STOPPED"} onClick={() => act("stop", "Stop the agent? Pending entry orders are cancelled; positions are kept.")}><Square size={12} /> Stop</Button>
-        <Button size="sm" loading={busy} disabled={s === "STOPPED" || a.agent.cycle_running} onClick={() => act("cycle")}><RefreshCw size={12} /> Run cycle now</Button>
-        <Button size="sm" variant="danger" loading={busy} onClick={() => act("emergency-stop", "EMERGENCY STOP: cancel every open order, including stop-losses, and halt all agent activity?")}>
-          <OctagonX size={12} /> Emergency stop</Button>
-        <span className="ml-auto text-[12px] text-faint">
+        {s === "STOPPED" && <Button size="sm" variant="primary" loading={busy} onClick={() => act("start")}><Play size={12} /> Start</Button>}
+        {(s === "PAUSED" || s === "ERROR") && <Button size="sm" variant="primary" loading={busy} disabled={halted} title={halted ? "Clear the emergency stop by stopping and starting again" : undefined} onClick={() => act("resume")}><Play size={12} /> Resume</Button>}
+        {s === "RUNNING" && <Button size="sm" loading={busy} onClick={() => act("pause")}><Pause size={12} /> Pause</Button>}
+        {(s === "RUNNING" || s === "PAUSED") && <Button size="sm" loading={busy} disabled={a.agent.cycle_running} onClick={() => act("cycle")}><RefreshCw size={12} /> Run cycle now</Button>}
+        {s !== "STOPPED" && <Button size="sm" variant="ghost" loading={busy} onClick={() => act("stop", "Stop the agent? Pending entry orders are cancelled; positions are kept.")}><Square size={12} /> Stop</Button>}
+        <span className="text-[12px] text-faint sm:ml-2">
           {a.agent.cycle_running ? "Cycle running. " : ""}Last cycle {when(a.agent.last_cycle_at)}, scans every {a.agent.scan_interval_minutes} min. Now {a.agent.market.time_et}.
         </span>
+        <Button size="sm" variant="danger" className="ml-auto" loading={busy} disabled={halted} title={halted ? "Already halted" : undefined}
+          onClick={() => act("emergency-stop", "EMERGENCY STOP: cancel every open order, including stop-losses, and halt all agent activity?")}>
+          <OctagonX size={12} /> {halted ? "Halted" : "Emergency stop"}</Button>
       </div>
       <div className="mt-2 space-y-1"><ErrorBox message={error} /><ErrorBox message={a.agent.last_error && `Last error: ${a.agent.last_error}`} /></div>
       {a.entries_blocked_today && <p className="mt-2 text-[12px] text-neg">Daily loss limit reached: no new entries until the next session. Exits and stops continue.</p>}
@@ -539,7 +544,7 @@ function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
   const s = r.data;
   useEffect(() => { if (s) setDraft(s.settings); }, [s]);
   const changed = s ? Object.fromEntries(Object.entries(draft).filter(([k, x]) => x !== s.settings[k])) : {};
-  const save = () => void run(async () => { await api.post(`${P}/settings`, changed); setSaved("Saved"); setV((x) => x + 1); onDone(); });
+  const save = () => void run(async () => { await api.post(`${P}/settings`, changed); setSaved("Saved"); announce("Settings saved"); setV((x) => x + 1); onDone(); });
   const field = (k: string): ReactNode => {
     const range = s?.ranges[k];
     return (

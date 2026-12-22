@@ -18,12 +18,13 @@ function QuoteTable({ rows, yields, onPick, selected }: { rows: Quote[]; yields?
       </thead>
       <tbody>
         {rows.map((q) => (
-          <tr key={q.symbol} onClick={onPick ? () => onPick(q.symbol) : undefined}
+          <tr key={q.symbol} onClick={onPick ? () => onPick(q.symbol) : undefined} tabIndex={onPick ? 0 : undefined}
+            onKeyDown={onPick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(q.symbol); } } : undefined}
             className={cn("border-t border-line-soft row-hover", onPick && "cursor-pointer", selected === q.symbol && "bg-accent/[0.06]")}>
             <td className="px-3 py-1.5"><span className="text-ink">{q.label}</span> <span className="num text-[12px] text-faint">{q.symbol}</span></td>
             {q.error || q.price == null ? <td colSpan={4} className="px-3 py-1.5 text-right text-faint">Unavailable</td> : <>
               <td className="num px-3 py-1.5 text-right text-ink">{num(q.price, 2)}{yields ? "%" : ""}</td>
-              <td className="px-3 py-1.5 text-right">{yields ? <span className={cn("num", (q.change ?? 0) >= 0 ? "text-pos" : "text-neg")}>{q.change == null ? "—" : `${q.change >= 0 ? "+" : ""}${(q.change * 100).toFixed(0)} bp`}</span> : <Change value={q.change_pct} />}</td>
+              <td className="px-3 py-1.5 text-right">{yields ? <span className="num text-neu">{q.change == null ? "—" : `${q.change >= 0 ? "+" : ""}${(q.change * 100).toFixed(0)} bp`}</span> : <Change value={q.change_pct} />}</td>
               <td className="num hidden px-3 py-1.5 text-right text-muted md:table-cell">{num(q.day_low, 2)} – {num(q.day_high, 2)}</td>
               <td className="num hidden px-3 py-1.5 text-right text-muted lg:table-cell">{num(q.fifty_two_week_low, 2)} – {num(q.fifty_two_week_high, 2)}</td>
             </>}

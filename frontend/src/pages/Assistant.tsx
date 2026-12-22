@@ -1,3 +1,4 @@
+import { announce } from "../lib/announce";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Send, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
@@ -33,6 +34,7 @@ export default function Assistant() {
       try {
         const r = await api.post<{ session_id: number; answer: ResearchAnswer }>("/research/ask", { question: q, session_id: sid });
         setSid(r.session_id);
+        announce("Answer ready");
         setVersion((v) => v + 1);
         list.refetch();
       } finally {

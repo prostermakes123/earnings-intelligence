@@ -205,7 +205,7 @@ export default function Overview() {
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-2">
-        {ids.filter((id) => !hidden.includes(id)).map((id) => <div key={id} className={id === "market" ? "xl:col-span-2" : undefined}>{render[id]}</div>)}
+        {ids.filter((id) => !hidden.includes(id)).map((id) => <div key={id} className={cn("min-w-0", id === "market" && "xl:col-span-2")}>{render[id]}</div>)}
       </div>
       <Note>Figures come from the linked providers and your own records; anything that could not be retrieved is shown as unavailable. Research tooling, not investment advice.</Note>
     </div>

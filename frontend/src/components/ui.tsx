@@ -33,8 +33,8 @@ export function PageHeader({
   return (
     <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between" data-section={eyebrow}>
       <div>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
-        {description && <p className="mt-1.5 max-w-[68ch] text-[14px] leading-relaxed text-muted">{description}</p>}
+        <h1 className="font-display text-[28px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
+        {description && <p className="mt-1.5 max-w-[60ch] text-[14px] leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -208,10 +208,11 @@ export function Button({
   loading?: boolean;
 }) {
   const variants = {
-    primary: "bg-accent text-[#000000] hover:bg-accent-light border-accent font-semibold",
-    secondary: "bg-raised text-ink hover:bg-[#24272B] border-line",
-    ghost: "bg-transparent text-muted hover:text-ink hover:bg-white/[0.04] border-transparent",
-    danger: "bg-neg/10 text-neg hover:bg-neg/15 border-neg/30",
+    // A disabled primary drops its green so it never reads as the action to take.
+    primary: "bg-accent text-[#000000] enabled:hover:bg-accent-light border-accent font-semibold disabled:bg-transparent disabled:text-faint disabled:border-line disabled:font-medium",
+    secondary: "bg-raised text-ink enabled:hover:bg-[#24272B] border-line disabled:opacity-50",
+    ghost: "bg-transparent text-muted enabled:hover:text-ink enabled:hover:bg-white/[0.04] border-transparent disabled:opacity-50",
+    danger: "bg-neg/10 text-neg enabled:hover:bg-neg/15 border-neg/30 disabled:opacity-50",
   };
   const sizes = { sm: "h-8 px-4 text-[12.5px]", md: "h-10 px-5 text-[13.5px]" };
   return (
@@ -219,7 +220,7 @@ export function Button({
       {...props}
       disabled={props.disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-ring",
+        "inline-flex items-center justify-center gap-2 rounded-full border transition-[background-color,color,transform] duration-150 enabled:active:scale-[0.97] disabled:cursor-not-allowed focus-ring",
         variants[variant],
         sizes[size],
         className,
@@ -341,17 +342,32 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void;
   className?: string;
 }) {
+  // WAI-ARIA tabs: one tab stop, arrow keys / Home / End move and select.
+  function onKey(event: React.KeyboardEvent<HTMLDivElement>) {
+    const i = tabs.findIndex((t) => t.value === value);
+    const next =
+      event.key === "ArrowRight" ? (i + 1) % tabs.length
+      : event.key === "ArrowLeft" ? (i - 1 + tabs.length) % tabs.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? tabs.length - 1
+      : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    onChange(tabs[next].value);
+    (event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next])?.focus();
+  }
   return (
-    <div role="tablist" className={cn("flex flex-wrap items-center gap-x-5 border-b border-line-soft", className)}>
+    <div role="tablist" onKeyDown={onKey} className={cn("flex items-center gap-x-5 overflow-x-auto border-b border-line-soft [scrollbar-width:none]", className)}>
       {tabs.map((tab) => (
         <button
           key={tab.value}
           type="button"
           role="tab"
           aria-selected={value === tab.value}
+          tabIndex={value === tab.value ? 0 : -1}
           onClick={() => onChange(tab.value)}
           className={cn(
-            "-mb-px border-b-2 pb-2 pt-1 text-[13px] font-medium transition-colors",
+            "-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2 pt-1 text-[13px] font-medium transition-colors",
             value === tab.value ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink",
           )}
         >
@@ -365,7 +381,7 @@ export function Tabs<T extends string>({
 
 export function LoadingBlock({ rows = 4, className }: { rows?: number; className?: string }) {
   return (
-    <div className={cn("space-y-2.5 p-4", className)}>
+    <div role="status" aria-label="Loading" className={cn("space-y-2.5 p-4", className)}>
       {Array.from({ length: rows }).map((_, index) => (
         <div key={index} className="skeleton h-9 rounded-md" />
       ))}
@@ -375,7 +391,7 @@ export function LoadingBlock({ rows = 4, className }: { rows?: number; className
 
 export function Spinner({ label }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-16 text-muted">
+    <div role="status" className="flex items-center justify-center gap-3 py-16 text-muted">
       <Loader2 size={18} className="animate-spin text-accent" />
       <span className="text-[13px]">{label ?? "Loading…"}</span>
     </div>
@@ -384,7 +400,7 @@ export function Spinner({ label }: { label?: string }) {
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+    <div role="alert" className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
       <div className="rounded-full border border-neg/30 bg-neg/10 p-2.5 text-neg">
         <AlertTriangle size={18} />
       </div>

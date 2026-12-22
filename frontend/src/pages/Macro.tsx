@@ -36,7 +36,7 @@ export default function Macro() {
           <div className="overflow-x-auto"><table className="w-full text-[12px]">
             <thead className="text-[12px] text-muted"><tr>{["Indicator", "Latest", "Period", "Previous", "1 year ago", "5 years ago", "Source"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr></thead>
             <tbody>{snap.data.indicators.map((i) => (
-              <tr key={i.series_id} onClick={() => setSelected(i.series_id)} className={cn("cursor-pointer border-t border-line-soft row-hover", i.series_id === selected && "bg-accent/[0.06]")}>
+              <tr key={i.series_id} onClick={() => setSelected(i.series_id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(i.series_id); } }} className={cn("cursor-pointer border-t border-line-soft row-hover", i.series_id === selected && "bg-accent/[0.06]")}>
                 <td className="px-3 py-1.5 text-ink">{i.label} <span className="text-[12px] text-faint">{i.unit}</span></td>
                 <td className="num px-3 py-1.5 text-right font-semibold text-ink">{unit(i, i.value)}</td>
                 <td className="num px-3 py-1.5 text-right text-muted">{i.date}</td>

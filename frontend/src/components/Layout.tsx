@@ -209,7 +209,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     cn(
                       "group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] transition-colors",
                       isActive
-                        ? "bg-raised font-medium text-ink shadow-[inset_2px_0_0_0_#00C805]"
+                        ? "bg-raised font-medium text-ink"
                         : "text-muted hover:bg-white/[0.04] hover:text-ink",
                     )
                   }
@@ -227,7 +227,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <div className="flex items-center justify-between border-t border-line-soft px-5 py-3 text-[12px] text-faint">
-        <span>Not investment advice</span>
         <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-muted">API docs</a>
       </div>
     </div>
@@ -263,6 +262,11 @@ export function Layout() {
 
   return (
     <div className="min-h-screen">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-black">
+        Skip to content
+      </a>
+      {/* Polite announcements for action results; see lib/announce.ts. */}
+      <div id="live-region" aria-live="polite" className="sr-only" />
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[224px] border-r border-line-soft bg-surface lg:block">
         <SidebarContent />
       </aside>
@@ -316,7 +320,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1560px] px-4 py-6 md:px-6 lg:py-7">
+        <main id="main" tabIndex={-1} className="mx-auto max-w-[1560px] outline-none px-4 py-6 md:px-6 lg:py-7">
           <Suspense fallback={<div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>}>
             <Outlet />
           </Suspense>
