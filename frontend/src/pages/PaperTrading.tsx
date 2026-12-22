@@ -6,7 +6,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
-import { Badge, Button, Field, Input, PageHeader, Select, Tabs, Toggle } from "../components/ui";
+import { Badge, Button, Field, Input, PageHeader, Select, Tabs, Toggle, HowItWorks } from "../components/ui";
 import { ChartTooltip } from "../components/charts";
 import { Bar, Card, Change, DataTable, ErrorBox, LineChartSimple, Metric, Note, Unavailable, frac, money, num, tone, useAction, type Column } from "../components/fi";
 
@@ -97,6 +97,13 @@ export default function PaperTrading() {
         description="Rule-based strategies propose trades, an AI reviewer can veto them, and fixed risk limits have the final say. It trades a $100,000 virtual account, and every decision, fill and rejection is recorded."
         actions={a && <StateBadge agent={a.agent} />} />
       <p className="border-l-2 border-warn pl-3 text-[13px] text-warn">{SIM}</p>
+      <HowItWorks steps={[
+        "On each scan the agent checks its universe during the trading window and rule-based strategies propose entries.",
+        "If AI review is required, Gemini reads each candidate and can veto it; it can never approve something the rules rejected.",
+        "Fixed risk limits (position size, sector exposure, total invested, daily loss) have the final say, and with the regime filter on, entries pause while the market is risk-off.",
+        "Accepted trades fill at simulated prices from live quotes, with spread, slippage and fees. Each position gets a stop-loss and a take-profit.",
+        "Every decision is logged under Agent activity, including the rejected candidates and why.",
+      ]} />
       <ErrorBox message={account.error} />
       {a && <Controls a={a} onDone={bump} />}
       <div className="overflow-x-auto"><Tabs tabs={[...TABS]} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
@@ -178,7 +185,7 @@ function Overview({ a, v }: { a: Account; v: number }) {
             ["Unrealized P/L", money(a.unrealized_pl), a.unrealized_pl],
             ["Realized P/L", money(a.realized_pl), a.realized_pl],
             ["Fees paid", money(a.fees_paid), null],
-            ["Room under limits", money(a.deployable_under_limits), `${pct(a.concentration.invested)} invested`],
+            ["Can still invest", money(a.deployable_under_limits), `${pct(a.concentration.invested)} invested`],
           ] as [string, string, number | string | null][]).map(([label, value, extra]) => (
             <div key={label} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2">
               <dt className="text-[13px] text-muted">{label}</dt>
@@ -532,6 +539,35 @@ const GROUPS: { title: string; keys: string[]; note?: string }[] = [
     "min_avg_dollar_volume", "min_order_value", "vix_risk_off", "rejection_cooldown_minutes"] },
   { title: "AI review", keys: ["max_ai_calls_per_day", "ai_min_confidence"] },
 ];
+// Plain label and a one-line explanation for each setting key.
+const SETTING_HELP: Record<string, [string, string]> = {
+  max_position_pct: ["Max size of one position", "Share of equity a single stock may take (0.10 = 10%)."],
+  max_sector_pct: ["Max exposure to one sector", "Share of equity across one sector."],
+  max_invested_pct: ["Max invested overall", "The rest always stays in cash."],
+  risk_per_trade_pct: ["Risk per trade", "Equity lost if a trade hits its stop-loss."],
+  daily_loss_limit_pct: ["Daily loss limit", "New entries stop for the day once losses reach this share."],
+  max_open_positions: ["Max open positions", "Number of stocks held at once."],
+  stop_atr_multiple: ["Stop-loss distance", "In multiples of ATR, the stock's typical daily range."],
+  take_profit_atr_multiple: ["Take-profit distance", "In multiples of ATR, the stock's typical daily range."],
+  commission_per_share: ["Commission per share", "Simulated broker fee, in dollars."],
+  commission_min: ["Minimum commission", "Simulated fee floor per order, in dollars."],
+  half_spread_bps: ["Half the bid-ask spread", "In basis points (1 bp = 0.01%); added to every simulated fill."],
+  slippage_bps: ["Slippage", "Extra price drift on each fill, in basis points."],
+  max_participation: ["Max fill per check", "Share of the stock's average daily volume that can fill per check; the rest stays open."],
+  entry_limit_offset_bps: ["Entry limit offset", "Entry limit orders are priced this far above the quote, in basis points."],
+  stale_price_minutes: ["Max quote age", "Quotes older than this many minutes are not traded on."],
+  scan_interval_minutes: ["Scan every (minutes)", "How often the agent looks for new candidates."],
+  monitor_interval_seconds: ["Check positions every (seconds)", "How often stops and targets are checked."],
+  trade_start_minutes_after_open: ["Start trading after the open", "Minutes to wait after 9:30 ET."],
+  trade_stop_minutes_before_close: ["Stop trading before the close", "No new entries this many minutes before 4:00 ET."],
+  max_new_orders_per_cycle: ["New orders per scan", "Upper limit on entries in one scan."],
+  min_avg_dollar_volume: ["Min average dollar volume", "Skips thinly traded stocks."],
+  min_order_value: ["Min order value", "Orders smaller than this, in dollars, are skipped."],
+  vix_risk_off: ["VIX level for risk-off", "Above this, the market regime counts as risk-off."],
+  rejection_cooldown_minutes: ["Cooldown after a rejection", "Minutes before a rejected ticker is considered again."],
+  max_ai_calls_per_day: ["AI reviews per day", "Caps Gemini usage."],
+  ai_min_confidence: ["Min AI confidence", "An entry needs a supporting AI review at or above this confidence (0–1)."],
+};
 const BOOLS: Record<string, string> = { require_ai_review: "Require a supporting AI review before any entry", regime_filter: "Block entries when the market regime is risk-off",
   fractional_shares: "Allow fractional shares", include_watchlists: "Include my watchlist tickers in the universe", include_etfs: "Include liquid ETFs in the universe" };
 
@@ -550,7 +586,8 @@ function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
   const field = (k: string): ReactNode => {
     const range = s?.ranges[k];
     return (
-      <Field key={k} label={k.replace(/_/g, " ")} hint={range ? `${range.min} – ${range.max}` : undefined}>
+      <Field key={k} label={SETTING_HELP[k]?.[0] ?? k.replace(/_/g, " ")}
+        hint={[SETTING_HELP[k]?.[1], range ? `Allowed ${range.min} – ${range.max}.` : ""].filter(Boolean).join(" ")}>
         <Input inputMode="decimal" value={String(draft[k] ?? "")} aria-label={k}
           onChange={(e) => { setSaved(""); const n = Number(e.target.value); setDraft({ ...draft, [k]: e.target.value === "" || Number.isNaN(n) ? e.target.value : n }); }} />
       </Field>

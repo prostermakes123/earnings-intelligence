@@ -16,13 +16,13 @@ interface Fit { n: number; r_squared: number | null; coefficients: Record<string
 const PERIODS = ["1y", "2y", "5y", "10y", "max"];
 const STRATS: Record<string, { label: string; params: [string, string, number][] }> = {
   buy_and_hold: { label: "Buy and hold", params: [] },
-  ma_crossover: { label: "Moving-average crossover", params: [["fast", "Fast SMA (days)", 50], ["slow", "Slow SMA (days)", 200]] },
+  ma_crossover: { label: "Moving-average crossover", params: [["fast", "Fast moving average (days)", 50], ["slow", "Slow moving average (days)", 200]] },
   momentum: { label: "Time-series momentum", params: [["lookback", "Lookback (days)", 126], ["threshold", "Entry threshold (return)", 0]] },
   mean_reversion: { label: "Mean reversion (z-score)", params: [["window", "Window (days)", 20], ["entry_z", "Enter below −z", 1.5], ["exit_z", "Exit above −z", 0]] },
 };
 const tickers = (s: string) => s.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
-const L = ({ label, children, className }: { label: string; children: ReactNode; className?: string }) => (
-  <label className={className}><span className="label mb-1 block">{label}</span>{children}</label>
+const L = ({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) => (
+  <label className={className}><span className="label mb-1 block">{label}</span>{children}{hint && <span className="mt-1 block text-[12px] text-faint">{hint}</span>}</label>
 );
 const PeriodSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
   <Select value={value} onChange={(e) => onChange(e.target.value)} className="w-24">{PERIODS.map((p) => <option key={p}>{p}</option>)}</Select>
@@ -60,9 +60,9 @@ function BacktestTab() {
           {spec.params.map(([k, label, d]) => <L key={k} label={label}><Input inputMode="decimal" value={params[k] ?? String(d)} onChange={(e) => setParams({ ...params, [k]: e.target.value })} /></L>)}
           <L label="Period"><PeriodSelect value={f.period} onChange={(v) => setF({ ...f, period: v })} /></L>
           <L label="Benchmark"><Input value={f.benchmark} onChange={(e) => setF({ ...f, benchmark: e.target.value.toUpperCase() })} /></L>
-          <L label="Commission (bps)"><Input inputMode="decimal" value={f.cost_bps} onChange={(e) => setF({ ...f, cost_bps: e.target.value })} /></L>
-          <L label="Slippage (bps)"><Input inputMode="decimal" value={f.slippage_bps} onChange={(e) => setF({ ...f, slippage_bps: e.target.value })} /></L>
-          <L label="Out-of-sample share"><Select value={f.oos_fraction} onChange={(e) => setF({ ...f, oos_fraction: e.target.value })}>{["0.2", "0.3", "0.4", "0.5"].map((x) => <option key={x} value={x}>{Number(x) * 100}%</option>)}</Select></L>
+          <L label="Commission (bps)" hint="Cost per trade; 1 bp = 0.01%."><Input inputMode="decimal" value={f.cost_bps} onChange={(e) => setF({ ...f, cost_bps: e.target.value })} /></L>
+          <L label="Slippage (bps)" hint="Price drift on each fill."><Input inputMode="decimal" value={f.slippage_bps} onChange={(e) => setF({ ...f, slippage_bps: e.target.value })} /></L>
+          <L label="Out-of-sample share" hint="Held back to test on data the rules never saw."><Select value={f.oos_fraction} onChange={(e) => setF({ ...f, oos_fraction: e.target.value })}>{["0.2", "0.3", "0.4", "0.5"].map((x) => <option key={x} value={x}>{Number(x) * 100}%</option>)}</Select></L>
           <div className="flex items-end"><Button variant="primary" type="submit" loading={busy} className="w-full">Run</Button></div>
         </form>
       </Card>

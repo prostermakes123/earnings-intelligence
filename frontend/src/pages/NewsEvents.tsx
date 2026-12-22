@@ -1,3 +1,4 @@
+import { HowItWorks } from "../components/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { Activity, Archive, CalendarDays, ExternalLink, Newspaper, RefreshCw, Search, Sparkles } from "lucide-react";
 import { api } from "../lib/api";
@@ -219,6 +220,17 @@ export function NewsEventsPage({historical=false,upcoming=false}:{historical?:bo
   return <div className="space-y-5 animate-fade-up">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-display text-[28px] font-semibold leading-tight tracking-tight text-ink">{historical?"Earnings archive":upcoming?"Upcoming earnings":"Recent earnings"}</h1><p className="mt-1.5 max-w-[60ch] text-[14px] leading-relaxed text-muted">{historical?"Past earnings events and their saved article coverage and AI reports.":upcoming?"Mega-cap companies above USD 300B scheduled to report in the next seven days, with AI sentiment on coverage from the past week. Nothing here is a reported result.":"Mega-cap companies above USD 200B that reported in the rolling last seven days. Coverage is restricted to articles published after the announcement."}</p></div>{!historical&&<button onClick={()=>void refresh()} disabled={refreshing} className="inline-flex h-9 items-center gap-2 rounded-full border border-accent bg-accent px-4 text-[13px] font-semibold text-[#000000] hover:bg-accent-light disabled:opacity-60"><RefreshCw size={13} className={refreshing?"animate-spin":""}/>{refreshing?"Refreshing…":upcoming?"Refresh upcoming earnings":"Refresh earnings & news"}</button>}</div>
     <EarningsTabs/>
+    {!historical&&<HowItWorks steps={upcoming?[
+      "The calendar lists companies above the upcoming market-cap floor that report in the next seven days.",
+      "Coverage from the past week is collected; articles are read in full where the publisher allows it, otherwise they are labelled limited or metadata-only.",
+      "Gemini summarizes what coverage expects. Nothing here is a reported result.",
+    ]:[
+      "Companies above the market-cap floor that reported in the last seven days are picked up from the earnings calendar.",
+      "EPS and revenue are compared with consensus to call a beat or miss. That call never depends on media tone.",
+      "Only articles published after the announcement are collected. Each is read in full where the publisher allows it, and limited or metadata-only articles are labelled as such.",
+      "Gemini rates each article and writes the overall read. Media sentiment is reported separately from the results.",
+      "The price reaction is measured from the last close before the announcement and compared with SPY.",
+    ]}/>}
     {!historical&&status&&(status.finnhub_configured&&status.gemini_configured
       ?<p className="text-[12px] text-faint" title={`Finnhub: calendar, market caps, results and news. Gemini: article analysis${status.gemini_article_model?` (${status.gemini_article_model})`:""} and the overall read${status.gemini_model?` (${status.gemini_model})`:""}.`}><span className="text-pos">●</span> Sources connected. Everything shown comes from real coverage; nothing is synthetic.</p>
       :<p className="text-[13px] text-warn">{!status.finnhub_configured&&"Add a Finnhub API key for the earnings calendar, results and news. "}{!status.gemini_configured&&"Add a Gemini API key for article analysis."}</p>)}

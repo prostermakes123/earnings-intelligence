@@ -457,3 +457,18 @@ export function KeyValue({ label, value }: { label: string; value: ReactNode }) 
     </div>
   );
 }
+
+// Collapsed methodology notes: present for whoever wants them, out of the way for everyone else.
+export function HowItWorks({ steps }: { steps: string[] }) {
+  return (
+    <details className="group text-[13px]">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden />
+        How this works
+      </summary>
+      <ol className="mt-2 max-w-[75ch] list-decimal space-y-1 pl-9 leading-relaxed text-muted">
+        {steps.map((step) => <li key={step}>{step}</li>)}
+      </ol>
+    </details>
+  );
+}
