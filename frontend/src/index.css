@@ -33,6 +33,9 @@
     font-size: 14px;
     line-height: 1.5;
   }
+  p, li {
+    text-wrap: pretty;
+  }
   ::selection {
     background: rgba(0, 200, 5, 0.3);
   }

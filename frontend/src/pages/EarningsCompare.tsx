@@ -28,9 +28,9 @@ export default function EarningsCompare() {
   }
   return (
     <div className="space-y-5 animate-fade-up">
-      <EarningsTabs />
-      <PageHeader eyebrow="Earnings intelligence" title="Earnings history & comparison"
+      <PageHeader eyebrow="Earnings intelligence" title="Compare earnings"
         description="Quarter-by-quarter EPS against consensus, quarter-over-quarter and year-over-year change, revenue surprises, and the stock's move after each report." />
+      <EarningsTabs />
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void load(); }}>
         <label className="block"><span className="label mb-1 block">Tickers (up to 5, comma-separated)</span>
           <Input value={tickers} onChange={(e) => setTickers(e.target.value.toUpperCase())} className="w-72" /></label>

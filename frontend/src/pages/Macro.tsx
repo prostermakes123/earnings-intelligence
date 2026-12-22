@@ -28,7 +28,7 @@ export default function Macro() {
 
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Markets" title="Macroeconomic Intelligence" description="Inflation, rates, growth, jobs, sentiment and production from FRED, with the Treasury yield curve and an AI macro analyst." />
+      <PageHeader eyebrow="Markets" title="Economy" description="Inflation, rates, growth, jobs, sentiment and production from FRED, with the Treasury yield curve and an AI macro analyst." />
       <ErrorBox message={snap.error} />
       {snap.data && snap.data.errors.length > 0 && <Note>Some series could not be loaded: {snap.data.errors.join("; ")}</Note>}
       <Card title="Indicators" subtitle="Click a row to chart its history. Dates are the observation period; FRED publishes them later." bodyClass="p-0">

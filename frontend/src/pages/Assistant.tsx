@@ -45,7 +45,7 @@ export default function Assistant() {
 
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Research" title="AI Research Assistant"
+      <PageHeader eyebrow="Research" title="Research assistant"
         description="Answers are built from data retrieved for each question (quotes, fundamentals, earnings, SEC filings, news and macro) and cite their sources. Each section is labelled by kind." />
       <div className="flex flex-wrap gap-1.5">{Object.keys(KIND_LABEL).map((k) => <KindBadge key={k} kind={k} />)}</div>
       <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">

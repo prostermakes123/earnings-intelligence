@@ -6,10 +6,10 @@ import { cn } from "../lib/format";
 import { Button, PageHeader } from "../components/ui";
 import { Card, Change, ErrorBox, LineChartSimple, Metric, Note, Unavailable, frac, money, num, useStored } from "../components/fi";
 
-interface Quote { symbol: string; label: string; name?: string; price: number | null; change_pct: number | null; as_of?: string | null; error?: string }
+interface Quote { symbol: string; label: string; name?: string; price: number | null; change: number | null; change_pct: number | null; as_of?: string | null; error?: string }
 const WIDGETS = [
   { id: "market", label: "Market overview" }, { id: "earnings", label: "Earnings overview" },
-  { id: "news", label: "News overview" }, { id: "macro", label: "Macroeconomic overview" },
+  { id: "news", label: "News overview" }, { id: "macro", label: "Economy" },
 ];
 const RANGES = [["1mo", "1M"], ["3mo", "3M"], ["6mo", "6M"], ["1y", "1Y"], ["5y", "5Y"]];
 
@@ -21,11 +21,14 @@ function QuoteRow({ q, yieldQuote }: { q: Quote; yieldQuote?: boolean }) {
   const missing = q.error || q.price == null;
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2 last:border-0">
-      <span className="truncate text-[13px] text-muted">{q.label}</span>
+      <span className="truncate text-[13px] text-muted" title={q.label}>{q.label.replace(" Industrial Average", "")}</span>
       {missing ? <span className="text-[12px] text-faint">Unavailable</span> : (
         <span className="flex items-baseline gap-3">
           <span className="num text-[14px] font-medium text-ink">{yieldQuote ? `${num(q.price, 2)}%` : num(q.price, 2)}</span>
-          <span className="w-16 text-right text-[13px]"><Change value={q.change_pct} /></span>
+          {/* Yields move in basis points and VIX up is not a "gain": neither gets gain/loss colour. */}
+          <span className="w-16 text-right text-[13px]">{yieldQuote
+            ? <span className="num text-neu">{q.change == null ? "—" : `${q.change >= 0 ? "+" : ""}${(q.change * 100).toFixed(0)} bp`}</span>
+            : q.symbol === "^VIX" ? <span className="num text-neu">{frac(q.change_pct, 2, true)}</span> : <Change value={q.change_pct} />}</span>
         </span>
       )}
     </div>
@@ -71,7 +74,7 @@ interface EEvent { ticker: string; company: string; earnings_date: string; expec
 
 function EarningsWidget() {
   const recent = useApi<{ events: EEvent[]; market_cap_floor?: number }>("/news/dashboard");
-  const upcoming = useApi<{ events: EEvent[] }>("/news/upcoming");
+  const upcoming = useApi<{ events: EEvent[]; market_cap_floor?: number }>("/news/upcoming");
   const surprise = (e: EEvent) => {
     const x = e.expectations?.eps;
     return x?.actual != null && x?.estimate ? (x.actual - x.estimate) / Math.abs(x.estimate) : null;
@@ -79,7 +82,7 @@ function EarningsWidget() {
   const big = (recent.data?.events ?? []).filter((e) => Math.abs(surprise(e) ?? 0) >= 0.05);
   const guidance = (recent.data?.events ?? []).filter((e) => e.synthesis?.guidance_comparison?.new_guidance);
   return (
-    <Card title="Earnings overview" subtitle={`Mega-cap reports (over USD ${((recent.data?.market_cap_floor ?? 2e11) / 1e9).toFixed(0)}B), last 7 days and next 7 days`}
+    <Card title="Earnings overview" subtitle={`Last 7 days: companies over USD ${((recent.data?.market_cap_floor ?? 2e11) / 1e9).toFixed(0)}B. Next 7 days: over USD ${((upcoming.data?.market_cap_floor ?? 3e11) / 1e9).toFixed(0)}B`}
       action={<Link to="/earnings" className="text-[12px] text-accent hover:underline">Open</Link>}>
       {recent.error ? <ErrorBox message={recent.error} /> : !recent.data ? <Loading /> : (
         <div className="space-y-3 text-[12px]">
@@ -124,7 +127,7 @@ function NewsWidget({ watchlistId }: { watchlistId: number | null }) {
     <Card title="News overview" action={<Link to="/news" className="text-[12px] text-accent hover:underline">Open</Link>}>
       <div className="space-y-3">
         <div><div className="label mb-1">AI market summary</div>
-          {brief.data?.ai_summary ? <p className="text-[12px] leading-relaxed text-muted">{brief.data.ai_summary.summary} <span className="text-faint">(AI-generated, {brief.data.ai_summary.model}, {new Date(brief.data.created_at).toLocaleString()})</span></p>
+          {brief.data?.ai_summary ? <p className="max-w-[72ch] text-[12px] leading-relaxed text-muted"><span className="font-medium text-ink">As of {new Date(brief.data.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.</span> {brief.data.ai_summary.summary} <span className="text-faint" title={brief.data.ai_summary.model}>AI-generated.</span></p>
             : <span className="text-[12px] text-faint">No AI summary yet. <Link to="/briefings" className="text-accent hover:underline">Generate a daily briefing</Link>.</span>}
         </div>
         <div><div className="label mb-1">Market headlines</div>{market.error ? <ErrorBox message={market.error} /> : market.data ? list(market.data.articles) : <Loading />}</div>
@@ -141,7 +144,7 @@ function MacroWidget() {
   const m = useApi<{ indicators: Indicator[] }>("/macro/snapshot?compact=true");
   const pick = ["CPIAUCSL", "PCEPI", "FEDFUNDS", "A191RL1Q225SBEA", "UNRATE", "DGS10", "DGS2", "T10Y2Y"];
   return (
-    <Card title="Macroeconomic overview" subtitle="FRED · observation dates shown" action={<Link to="/macro" className="text-[12px] text-accent hover:underline">Open</Link>}>
+    <Card title="Economy" subtitle="FRED · observation dates shown" action={<Link to="/macro" className="text-[12px] text-accent hover:underline">Open</Link>}>
       {m.error ? <ErrorBox message={m.error} /> : !m.data ? <Loading /> : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {pick.map((id) => {

@@ -343,7 +343,7 @@ def upcoming(session:Session=Depends(get_db)):
     start=date.today()+timedelta(days=1); end=date.today()+timedelta(days=UPCOMING_WINDOW_DAYS)
     floor=cap_floors(session)[1]
     rows=session.scalars(select(UpcomingEarningsEvent).where(UpcomingEarningsEvent.earnings_date>=start,UpcomingEarningsEvent.earnings_date<=end,UpcomingEarningsEvent.market_cap>floor).order_by(UpcomingEarningsEvent.earnings_date)).all()
-    return {"events":[unpack(x) for x in rows],"count":len(rows),"window_start":start.isoformat(),"window_end":end.isoformat()}
+    return {"events":[unpack(x) for x in rows],"count":len(rows),"market_cap_floor":floor,"window_start":start.isoformat(),"window_end":end.isoformat()}
 
 @router.post("/upcoming/refresh")
 async def refresh_upcoming(session:Session=Depends(get_db)):

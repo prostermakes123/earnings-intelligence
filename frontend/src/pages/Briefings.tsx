@@ -44,7 +44,7 @@ export default function Briefings() {
   const schedule = list.data?.schedule;
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="System" title="Daily Briefings" description="A snapshot of markets, your watchlist, earnings, news and macro data, with an optional AI summary."
+      <PageHeader eyebrow="System" title="Daily briefings" description="A snapshot of markets, your watchlist, earnings, news and macro data, with an optional AI summary."
         actions={<Button variant="primary" size="sm" loading={busy} onClick={() => void run(async () => { const x = await api.post<Briefing>("/briefings/generate"); setB(x); setId(x.id); list.refetch(); })}>
           <Sparkles size={13} /> Generate now</Button>} />
       {schedule && <p className="text-[12px] text-muted">{schedule.enabled ? `Generated automatically once a day after ${String(schedule.hour_utc).padStart(2, "0")}:00 UTC while the backend is running.` : "Scheduled briefings are disabled (ECI_AUTOMATION=0)."}</p>}

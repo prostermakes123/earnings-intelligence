@@ -146,7 +146,7 @@ export default function Predictor() {
     <div className="space-y-5 animate-fade-up">
       <PageHeader
         eyebrow="Quant research"
-        title="Return Predictor"
+        title="Return predictor"
         description="A Random Forest trained on moving averages, lagged returns and rolling volatility predicts next-day returns. A long/short strategy is backtested walk-forward against buy-and-hold and stress-tested with Monte Carlo resampling."
         actions={<Badge tone="neutral">research only</Badge>}
       />

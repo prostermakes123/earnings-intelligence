@@ -7,18 +7,18 @@ import { Button } from "./ui";
 import { ErrorBox, useAction } from "./fi";
 
 const TABS = [
-  { to: "/earnings", label: "Recent (7 days)" },
+  { to: "/earnings", label: "Recent" },
   { to: "/future", label: "Upcoming" },
-  { to: "/historical", label: "Historical" },
-  { to: "/earnings/compare", label: "History & comparison" },
+  { to: "/historical", label: "Archive" },
+  { to: "/earnings/compare", label: "Compare" },
 ];
 
 export function EarningsTabs() {
   return (
-    <nav className="flex flex-wrap gap-x-5 border-b border-line-soft" aria-label="Earnings sections">
+    <nav className="flex gap-x-5 overflow-x-auto border-b border-line-soft [scrollbar-width:none]" aria-label="Earnings sections">
       {TABS.map((t) => (
         <NavLink key={t.to} to={t.to} end
-          className={({ isActive }) => cn("-mb-px border-b-2 pb-2 pt-1 text-[13.5px] font-medium",
+          className={({ isActive }) => cn("-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2 pt-1 text-[13px] font-medium",
             isActive ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink")}>
           {t.label}
         </NavLink>

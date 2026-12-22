@@ -150,7 +150,7 @@ export default function SecFilings() {
   const [tab, setTab] = useState<"company" | "search">("company");
   return (
     <div className={cn("space-y-4 animate-fade-up")}>
-      <PageHeader eyebrow="Research" title="SEC Filings" description="10-K, 10-Q, 8-K, proxy statements and Form 4 insider filings from EDGAR, with section extraction, comparison with the previous filing, and AI summaries."
+      <PageHeader eyebrow="Research" title="SEC filings" description="10-K, 10-Q, 8-K, proxy statements and Form 4 insider filings from EDGAR, with section extraction, comparison with the previous filing, and AI summaries."
         actions={<Tabs tabs={[{ value: "company", label: "By company" }, { value: "search", label: "Full-text search" }]} value={tab} onChange={setTab} />} />
       {tab === "company" ? <CompanyTab /> : <SearchTab />}
       <Note>Data comes directly from SEC EDGAR. AI summaries use only extracted filing text and should be checked against the linked documents.</Note>

@@ -289,7 +289,7 @@ export default function QuantLab() {
   const [tab, setTab] = useState<"backtest" | "factors" | "options" | "mc" | "portfolio">("backtest");
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Research" title="Quant Lab" description="Backtests with costs, slippage and out-of-sample results; factor models; option pricing; simulation; correlation and portfolio optimization." />
+      <PageHeader eyebrow="Research" title="Quant lab" description="Backtests with costs, slippage and out-of-sample results; factor models; option pricing; simulation; correlation and portfolio optimization." />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "backtest", label: "Backtesting" }, { value: "factors", label: "Factor models" }, { value: "options", label: "Options" },
         { value: "mc", label: "Monte Carlo" }, { value: "portfolio", label: "Optimization & correlation" }]} />
       {tab === "backtest" ? <BacktestTab /> : tab === "factors" ? <FactorTab /> : tab === "options" ? <OptionsTab /> : tab === "mc" ? <MonteCarloTab /> : <PortfolioTab />}

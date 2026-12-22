@@ -63,7 +63,7 @@ export default function FinancialNews() {
   const d = useAction();
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Markets" title="Financial News" description="Market and company news from Finnhub, deduplicated and tagged by sector and topic. AI explanations are generated on request."
+      <PageHeader eyebrow="Markets" title="News" description="Market and company news from Finnhub, deduplicated and tagged by sector and topic. AI explanations are generated on request."
         actions={<Button size="sm" loading={d.busy} onClick={() => void d.run(async () => setDigest(await api.post<Digest>(`/feed/digest${category !== "all" ? `?category=${category}` : ""}`)))}><Sparkles size={13} /> Summarize last 2 days</Button>} />
       <div className="flex flex-wrap items-center gap-2">
         {["all", ...(feed.data?.categories ?? Object.keys(LABELS).slice(1))].map((c) => (

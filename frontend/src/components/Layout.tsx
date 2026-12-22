@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Archive,
   Bell,
   BellRing,
   BookOpenText,
@@ -27,7 +26,7 @@ import { useDebounced } from "../lib/hooks";
 import type { CompanyRow } from "../lib/types";
 import { cn } from "../lib/format";
 
-const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean }[] }[] = [
+const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; also?: string[] }[] }[] = [
   { label: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard, end: true }] },
   {
     label: "Markets",
@@ -35,7 +34,7 @@ const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typ
       { to: "/markets", label: "Markets", icon: Globe2 },
       { to: "/screener", label: "Screener", icon: SlidersHorizontal },
       { to: "/watchlists", label: "Watchlists", icon: ListChecks },
-      { to: "/earnings", label: "Earnings", icon: CalendarClock },
+      { to: "/earnings", label: "Earnings", icon: CalendarClock, also: ["/future", "/historical"] },
       { to: "/news", label: "News", icon: Newspaper },
       { to: "/macro", label: "Economy", icon: Landmark },
     ],
@@ -56,7 +55,6 @@ const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typ
     items: [
       { to: "/alerts", label: "Alerts", icon: BellRing },
       { to: "/briefings", label: "Daily briefings", icon: BookOpenText },
-      { to: "/historical", label: "Earnings archive", icon: Archive },
       { to: "/settings", label: "Settings", icon: SettingsIcon },
     ],
   },
@@ -189,6 +187,7 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const { pathname } = useLocation();
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center justify-between px-4">
@@ -199,7 +198,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div key={group.label}>
             {group.label && <div className="px-2.5 pb-1 text-[12px] font-medium text-faint">{group.label}</div>}
             <div className="space-y-0.5">
-              {group.items.map((item) => (
+              {group.items.map((item) => {
+                // NavLink's own match, plus sibling routes that belong to this entry (Earnings tabs).
+                const sub = !!item.also?.some((p) => pathname.startsWith(p));
+                return (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -208,7 +210,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   className={({ isActive }) =>
                     cn(
                       "group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] transition-colors",
-                      isActive
+                      isActive || sub
                         ? "bg-raised font-medium text-ink"
                         : "text-muted hover:bg-white/[0.04] hover:text-ink",
                     )
@@ -216,12 +218,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 >
                   {({ isActive }) => (
                     <>
-                      <item.icon size={15} className={isActive ? "text-accent" : "text-faint group-hover:text-muted"} />
+                      <item.icon size={15} className={isActive || sub ? "text-accent" : "text-faint group-hover:text-muted"} />
                       {item.label}
                     </>
                   )}
                 </NavLink>
-              ))}
+                );
+              }
+              )}
             </div>
           </div>
         ))}

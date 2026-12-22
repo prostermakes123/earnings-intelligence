@@ -44,7 +44,7 @@ export default function MarketOverview() {
   const sectors = [...(o.data?.sectors ?? [])].sort((a, b) => (b.change_pct ?? -9) - (a.change_pct ?? -9));
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Markets" title="Market Overview" description="US indices, volatility, Treasury yields and sector performance. Click a row to chart it." />
+      <PageHeader eyebrow="Markets" title="Markets" description="US indices, volatility, Treasury yields and sector performance. Click a row to chart it." />
       <ErrorBox message={o.error} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Card title="Indices" bodyClass="p-0">{o.data ? <QuoteTable rows={o.data.indices} onPick={setSymbol} selected={symbol} /> : <div className="skeleton m-4 h-40 rounded" />}</Card>
@@ -58,7 +58,7 @@ export default function MarketOverview() {
         <Card title="Treasury yields" subtitle={o.data?.notes.yields} bodyClass="p-0">{o.data ? <QuoteTable rows={o.data.yields} yields onPick={setSymbol} selected={symbol} /> : <div className="skeleton m-4 h-32 rounded" />}</Card>
         <Card title="Sector performance (SPDR sector ETFs)" subtitle="Today, best to worst" bodyClass="p-0">{o.data ? <QuoteTable rows={sectors} onPick={setSymbol} selected={symbol} /> : <div className="skeleton m-4 h-40 rounded" />}</Card>
       </div>
-      <Note>{o.data?.notes.delay} For the full yield curve and economic data, see Macroeconomic Intelligence.</Note>
+      <Note>{o.data?.notes.delay} For the full yield curve and economic data, see Economy.</Note>
     </div>
   );
 }

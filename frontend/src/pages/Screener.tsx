@@ -76,7 +76,7 @@ export default function Screener() {
 
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Markets" title="Stock Screener" description="Filter large US companies on valuation, growth, profitability, balance sheet, income and momentum."
+      <PageHeader eyebrow="Markets" title="Screener" description="Filter large US companies on valuation, growth, profitability, balance sheet, income and momentum."
         actions={<Button size="sm" loading={busy || state?.running} onClick={() => run(async () => { await api.post("/screener/refresh"); data.refetch(); })}>
           <RefreshCw size={13} /> Refresh stale data</Button>} />
       <ErrorBox message={error ?? data.error} />

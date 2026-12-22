@@ -20,7 +20,7 @@ const SCALARS: [keyof Assumptions, string, boolean][] = [["revenue", "Base reven
   ["net_debt", "Net debt (USD M)", false], ["shares", "Diluted shares (M)", false]];
 
 function DCFTab() {
-  const [ticker, setTicker] = useState("MSFT");
+  const [ticker, setTicker] = useState("");
   const [d, setD] = useState<Defaults | null>(null);
   const [a, setA] = useState<Assumptions | null>(null);
   const [result, setResult] = useState<DCF | null>(null);
@@ -35,8 +35,8 @@ function DCFTab() {
   return (
     <div className="space-y-4">
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); load(); }}>
-        <label><span className="label mb-1 block">Ticker</span><Input value={ticker} onChange={(e) => setTicker(e.target.value.toUpperCase())} className="w-32" /></label>
-        <Button type="submit" loading={busy}>Load SEC financials & defaults</Button>
+        <label><span className="label mb-1 block">Ticker</span><Input value={ticker} required placeholder="e.g. MSFT" onChange={(e) => setTicker(e.target.value.toUpperCase())} className="w-32" /></label>
+        <Button type="submit" variant={a ? "secondary" : "primary"} loading={busy}>Load SEC financials & defaults</Button>
         {a && <Button variant="primary" type="button" onClick={() => calc()} loading={busy}>Calculate</Button>}
       </form>
       <ErrorBox message={error} />
@@ -132,7 +132,7 @@ interface Comps { target: Comp; peers: Comp[]; errors: string[]; implied: Record
   medians: Record<string, number | null>; units: string; peer_source: string }
 
 function CompsTab() {
-  const [ticker, setTicker] = useState("MSFT");
+  const [ticker, setTicker] = useState("");
   const [peers, setPeers] = useState("");
   const [data, setData] = useState<Comps | null>(null);
   const { busy, error, run } = useAction();
@@ -147,7 +147,7 @@ function CompsTab() {
   return (
     <div className="space-y-4">
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => setData(await api.get<Comps>(`/valuation/comps/${encodeURIComponent(ticker)}${peers ? `?peers=${encodeURIComponent(peers)}` : ""}`))); }}>
-        <label><span className="label mb-1 block">Target</span><Input value={ticker} onChange={(e) => setTicker(e.target.value.toUpperCase())} className="w-28" /></label>
+        <label><span className="label mb-1 block">Target</span><Input value={ticker} required placeholder="e.g. MSFT" onChange={(e) => setTicker(e.target.value.toUpperCase())} className="w-28" /></label>
         <label><span className="label mb-1 block">Peers (optional, comma-separated)</span><Input value={peers} onChange={(e) => setPeers(e.target.value.toUpperCase())} placeholder="blank = industry peers" className="w-72" /></label>
         <Button variant="primary" type="submit" loading={busy}>Build comparison</Button>
       </form>
@@ -183,8 +183,8 @@ export default function Valuation() {
   const [tab, setTab] = useState<"dcf" | "comps">("dcf");
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Investments" title="Valuation Models" description="Discounted cash flow with editable assumptions, sensitivity and scenarios, and comparable-company multiples. Estimates, not price targets."
-        actions={<Tabs tabs={[{ value: "dcf", label: "DCF" }, { value: "comps", label: "Comparable companies" }]} value={tab} onChange={setTab} />} />
+      <PageHeader eyebrow="Investments" title="Valuation" description="Discounted cash flow with editable assumptions, sensitivity and scenarios, and comparable-company multiples. Estimates, not price targets." />
+      <Tabs tabs={[{ value: "dcf", label: "DCF" }, { value: "comps", label: "Comparable companies" }]} value={tab} onChange={setTab} />
       {tab === "dcf" ? <DCFTab /> : <CompsTab />}
     </div>
   );
