@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Archive,
@@ -357,7 +357,9 @@ export function Layout() {
         </header>
 
         <main className="mx-auto max-w-[1560px] px-4 py-6 md:px-6 lg:py-7">
-          <Outlet />
+          <Suspense fallback={<div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>}>
+            <Outlet />
+          </Suspense>
         </main>
 
         <footer className="mx-auto max-w-[1560px] px-4 pb-8 pt-2 md:px-6">

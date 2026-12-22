@@ -16,6 +16,8 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    // recharts alone is ~510 kB and cannot be split further; it loads only on pages with charts
+    chunkSizeWarningLimit: 550,
     rollupOptions: {
       output: {
         manualChunks: {
