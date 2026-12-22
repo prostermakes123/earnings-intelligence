@@ -2,70 +2,11 @@
 from __future__ import annotations
 
 import math
-from datetime import date
-from decimal import Decimal
 
 import numpy as np
 import pytest
 
-from app.finance import portfolio as pf
 from app.finance import quant, valuation
-
-
-def tx(day, kind, ticker=None, quantity=None, price=None, amount=None, fees=0, id_=0):
-    return {"trade_date": date(2026, 1, day), "kind": kind, "ticker": ticker, "quantity": quantity, "price": price,
-            "amount": amount, "fees": fees, "id": id_}
-
-
-# ---- portfolio accounting --------------------------------------------------------
-
-def test_average_cost_realized_gain_and_split():
-    ledger = pf.build_ledger([
-        tx(1, "buy", "AAA", 10, 100), tx(2, "buy", "AAA", 10, 200),
-        tx(3, "sell", "AAA", 5, 300, fees=10), tx(4, "split", "AAA", 2),
-    ])
-    pos = ledger.positions["AAA"]
-    # avg 150; sell 5 -> proceeds 1500-10, cost removed 750 -> realized 740
-    assert pos.realized == Decimal("740")
-    assert pos.quantity == Decimal("30") and pos.cost == Decimal("2250")
-    assert pos.avg_cost == Decimal("75")
-
-
-def test_sell_more_than_held_is_rejected():
-    with pytest.raises(ValueError):
-        pf.build_ledger([tx(1, "buy", "AAA", 1, 10), tx(2, "sell", "AAA", 2, 10)])
-
-
-def test_holdings_summary_without_cash_ledger():
-    ledger = pf.build_ledger([tx(1, "buy", "AAA", 10, 100, fees=5), tx(2, "dividend", "AAA", amount=20)])
-    out = pf.holdings(ledger, {"AAA": {"price": 110.0, "previous_close": 100.0}})
-    s = out["summary"]
-    assert s["total_value"] == 1100.0 and s["cash"] is None
-    assert math.isclose(s["unrealized"], 95.0) and s["dividends"] == 20.0
-    assert math.isclose(s["total_gain"], 115.0) and math.isclose(s["total_return_pct"], 115 / 1005)
-    assert math.isclose(s["day_change"], 100.0)
-
-
-def test_holdings_summary_with_cash_ledger():
-    ledger = pf.build_ledger([tx(1, "deposit", amount=2000), tx(2, "buy", "AAA", 10, 100)])
-    s = pf.holdings(ledger, {"AAA": {"price": 120.0, "previous_close": None}})["summary"]
-    assert s["cash"] == 1000.0 and s["total_value"] == 2200.0
-    assert s["total_gain"] == 200.0 and s["total_return_pct"] == 0.1 and s["day_change"] is None
-
-
-def test_time_weighted_return_neutralizes_contributions():
-    txs = [tx(1, "buy", "AAA", 1, 100), tx(3, "buy", "AAA", 1, 110)]
-    closes = {"AAA": {"2026-01-01": 100, "2026-01-02": 110, "2026-01-03": 110, "2026-01-04": 121}}
-    series = pf.valuation_series(txs, closes, sorted(closes["AAA"]))
-    twr, curve = pf.time_weighted_return(series)
-    assert math.isclose(twr, 0.21)  # +10%, 0%, +10%
-    assert curve[0]["cumulative"] == 0.0
-
-
-def test_xirr_matches_simple_annual_growth():
-    flows = [(date(2025, 1, 1), -1000.0), (date(2026, 1, 1), 1100.0)]
-    assert math.isclose(pf.xirr(flows), 0.1, rel_tol=1e-6)
-    assert pf.xirr([(date(2025, 1, 1), 100.0)]) is None
 
 
 # ---- valuation ---------------------------------------------------------------------

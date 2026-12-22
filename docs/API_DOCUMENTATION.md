@@ -4,9 +4,9 @@ Base URL: `http://127.0.0.1:8000/api`. Interactive documentation (Swagger UI) is
 
 ## Conventions
 
-- JSON in and out. CSV imports use `multipart/form-data` with a `file` field.
+- JSON in and out.
 - Errors return `{"detail": "readable message"}`:
-  - `422`: invalid input (for example, selling more shares than held).
+  - `422`: invalid input (for example, an unknown alert type).
   - `404`: not found.
   - `502`: provider failure.
   - `503`: a required key is not configured.
@@ -17,21 +17,12 @@ Base URL: `http://127.0.0.1:8000/api`. Interactive documentation (Swagger UI) is
 
 ```cmd
 curl http://127.0.0.1:8000/api/markets/quote/MSFT
-curl -X POST http://127.0.0.1:8000/api/portfolios -H "Content-Type: application/json" -d "{\"name\": \"Main\"}"
-curl -X POST http://127.0.0.1:8000/api/portfolios/1/import -F "file=@transactions.csv"
 curl -X POST http://127.0.0.1:8000/api/quant/black-scholes -H "Content-Type: application/json" -d "{\"spot\":100,\"strike\":100,\"days\":365,\"rate\":0.05,\"volatility\":0.2}"
 ```
 
-## CSV formats
-
-| Import | Columns |
-|---|---|
-| Portfolio transactions | `date` (YYYY-MM-DD), `type` (buy, sell, dividend, split, deposit, withdrawal), `ticker`, `quantity` (split: new shares per old share), `price`, `amount` (cash kinds), `fees`, `note`. Rows are validated together; nothing is saved if any row fails |
-| Budget cash flows | `date`, `amount`, `description`, `category`, optional `type` (income or expense; without it, negative amounts are expenses). Re-importing the same file skips rows already imported |
-
 ## Endpoint reference (generated from the OpenAPI schema)
 
-159 operations.
+127 operations.
 
 
 ### alerts and briefings
@@ -163,48 +154,6 @@ Simulated only. See [PAPER_TRADING.md](PAPER_TRADING.md).
 | POST | `/api/paper-trading/strategies/evaluate` | — | Evaluate Strategies |
 | POST | `/api/paper-trading/strategies/{key}` | — | Update Strategy |
 | GET | `/api/paper-trading/trades` | ticker, side, strategy, start, end, result, status, limit, format, account_id | Trades |
-
-### personal finance
-
-| Method | Path | Query parameters | Description |
-|---|---|---|---|
-| POST | `/api/personal/balances` | — | Add Balance |
-| DELETE | `/api/personal/balances/{bid}` | — | Delete Balance |
-| PUT | `/api/personal/balances/{bid}` | — | Update Balance |
-| GET | `/api/personal/categories` | — | Categories |
-| POST | `/api/personal/categories` | — | Add Category |
-| DELETE | `/api/personal/categories/{cid}` | — | Delete Category |
-| PUT | `/api/personal/categories/{cid}` | — | Update Category |
-| GET | `/api/personal/flows` | month | Flows |
-| POST | `/api/personal/flows` | — | Add Flow |
-| POST | `/api/personal/flows/import` | — | CSV columns: date, description, amount, category, and optionally type (income/expense). |
-| DELETE | `/api/personal/flows/{fid}` | — | Delete Flow |
-| GET | `/api/personal/goals` | — | Goals |
-| POST | `/api/personal/goals` | — | Add Goal |
-| DELETE | `/api/personal/goals/{gid}` | — | Delete Goal |
-| PUT | `/api/personal/goals/{gid}` | — | Update Goal |
-| GET | `/api/personal/networth` | — | Get Net Worth |
-| GET | `/api/personal/recurring` | — | Recurring |
-| POST | `/api/personal/recurring` | — | Add Recurring |
-| DELETE | `/api/personal/recurring/{rid}` | — | Delete Recurring |
-| GET | `/api/personal/report` | month | Report |
-| GET | `/api/personal/summary` | — | Summary |
-
-### portfolio
-
-| Method | Path | Query parameters | Description |
-|---|---|---|---|
-| GET | `/api/portfolios` | — | List Portfolios |
-| POST | `/api/portfolios` | — | Create Portfolio |
-| GET | `/api/portfolios/summary` | — | Portfolios Summary |
-| DELETE | `/api/portfolios/{pid}` | — | Delete Portfolio |
-| GET | `/api/portfolios/{pid}` | — | Portfolio Detail |
-| PATCH | `/api/portfolios/{pid}` | — | Rename Portfolio |
-| POST | `/api/portfolios/{pid}/import` | — | CSV columns: date (YYYY-MM-DD), type (buy/sell/dividend/split/deposit/withdrawal), ticker, quantity, price, amount, fees, note. |
-| GET | `/api/portfolios/{pid}/performance` | benchmarks | Performance |
-| GET | `/api/portfolios/{pid}/transactions` | — | List Transactions |
-| POST | `/api/portfolios/{pid}/transactions` | — | Add Transaction |
-| DELETE | `/api/portfolios/{pid}/transactions/{tid}` | — | Delete Transaction |
 
 ### predictor
 

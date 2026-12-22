@@ -53,5 +53,5 @@ Responses are cached in the `data_cache` table with a time-to-live, source and f
 
 - Finnhub's free tier returns only the last 4 quarters of earnings, so year-over-year EPS comparisons need a fifth quarter and often show "—".
 - Finnhub `/calendar/earnings` and `/company-news` sometimes return empty results for every ticker. The app shows "no data" rather than inventing values.
-- The screener universe is a fixed list of about 110 large US companies plus every watchlist and portfolio ticker. A full-market screen needs a paid data feed.
+- The screener universe is a fixed list of about 110 large US companies plus every watchlist ticker. A full-market screen needs a paid data feed.
 - Ticker lists are chosen today, so backtests carry survivorship bias.

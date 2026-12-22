@@ -8,8 +8,8 @@ import { Card, Change, ErrorBox, LineChartSimple, Metric, Note, Unavailable, fra
 
 interface Quote { symbol: string; label: string; name?: string; price: number | null; change_pct: number | null; as_of?: string | null; error?: string }
 const WIDGETS = [
-  { id: "market", label: "Market overview" }, { id: "portfolio", label: "Portfolio snapshot" }, { id: "earnings", label: "Earnings overview" },
-  { id: "news", label: "News overview" }, { id: "macro", label: "Macroeconomic overview" }, { id: "personal", label: "Personal finance" },
+  { id: "market", label: "Market overview" }, { id: "earnings", label: "Earnings overview" },
+  { id: "news", label: "News overview" }, { id: "macro", label: "Macroeconomic overview" },
 ];
 const RANGES = [["1mo", "1M"], ["3mo", "3M"], ["6mo", "6M"], ["1y", "1Y"], ["5y", "5Y"]];
 
@@ -41,42 +41,6 @@ function MarketWidget({ range }: { range: string }) {
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">{m.data.indices.map((q) => <QuoteTile key={q.symbol} q={q} />)}</div>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{m.data.yields.map((q) => <QuoteTile key={q.symbol} q={q} yieldQuote />)}</div>
           {chart.data && <LineChartSimple data={chart.data.prices} series={[{ key: "close", name: "S&P 500" }]} height={160} yFormat={(v) => num(v, 0)} />}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-interface Holding { ticker: string; name?: string; unrealized_pct: number | null; market_value: number | null; portfolio: string }
-interface PSummary { portfolios: number; total_value: number; day_change: number | null; total_gain: number; total_return_pct: number | null; priced: boolean;
-  best: Holding[]; worst: Holding[]; sector_allocation: { sector: string; weight: number | null }[] }
-
-function PortfolioWidget() {
-  const p = useApi<PSummary>("/portfolios/summary");
-  return (
-    <Card title="Portfolio snapshot" subtitle="All portfolios combined" action={<Link to="/portfolio" className="text-[11px] text-accent hover:underline">Open</Link>}>
-      {p.error ? <ErrorBox message={p.error} /> : !p.data ? <Loading /> : p.data.portfolios === 0 ? (
-        <Unavailable>No portfolios yet. <Link to="/portfolio" className="text-accent hover:underline">Create one</Link> and record transactions.</Unavailable>
-      ) : (
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
-            <Metric label="Total value" value={money(p.data.total_value, 0)} />
-            <Metric label="Day change" value={money(p.data.day_change, 0)} valueClass={(p.data.day_change ?? 0) >= 0 ? "text-pos" : "text-neg"} />
-            <Metric label="Overall return" value={frac(p.data.total_return_pct, 2, true)} sub={money(p.data.total_gain, 0)} />
-          </div>
-          {!p.data.priced && <Note>Some holdings have no current price, so totals are incomplete.</Note>}
-          <div className="grid grid-cols-2 gap-3 text-[12px]">
-            {[["Best", p.data.best], ["Worst", p.data.worst]].map(([label, rows]) => (
-              <div key={label as string}><div className="label mb-1">{label as string} performers</div>
-                {(rows as Holding[]).length ? (rows as Holding[]).map((h) => (
-                  <div key={h.ticker + h.portfolio} className="flex justify-between"><span className="text-ink">{h.ticker}</span><Change value={h.unrealized_pct} /></div>
-                )) : <span className="text-faint">—</span>}
-              </div>
-            ))}
-          </div>
-          <div><div className="label mb-1">Sector allocation</div>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px]">{p.data.sector_allocation.map((s) => <span key={s.sector} className="text-muted">{s.sector} <b className="num text-ink">{frac(s.weight, 1)}</b></span>)}</div>
-          </div>
         </div>
       )}
     </Card>
@@ -172,33 +136,6 @@ function MacroWidget() {
   );
 }
 
-interface Personal { has_data: boolean; net_worth: number; income: number; spending: number; savings_rate: number | null; budget_available: number | null;
-  goals: { id: number; name: string; progress: number }[] }
-
-function PersonalWidget() {
-  const p = useApi<Personal>("/personal/summary");
-  return (
-    <Card title="Personal finance" subtitle="This month · private, stored locally" action={<Link to="/budget" className="text-[11px] text-accent hover:underline">Open</Link>}>
-      {p.error ? <ErrorBox message={p.error} /> : !p.data ? <Loading /> : !p.data.has_data ? (
-        <Unavailable>No personal finance data yet. Add <Link to="/networth" className="text-accent hover:underline">balances</Link> or <Link to="/budget" className="text-accent hover:underline">a budget</Link>.</Unavailable>
-      ) : (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Metric label="Net worth" value={money(p.data.net_worth, 0)} />
-            <Metric label="Monthly spending" value={money(p.data.spending, 0)} sub={`income ${money(p.data.income, 0)}`} />
-            <Metric label="Savings rate" value={frac(p.data.savings_rate, 1)} />
-            <Metric label="Budget available" value={money(p.data.budget_available, 0)} />
-          </div>
-          {p.data.goals.length > 0 && <div className="space-y-1">{p.data.goals.map((g) => (
-            <div key={g.id} className="text-[12px]"><div className="flex justify-between"><span className="text-muted">{g.name}</span><span className="num text-ink">{frac(g.progress, 0)}</span></div>
-              <div className="h-1.5 rounded-full bg-white/[0.05]"><div className="h-full rounded-full bg-accent" style={{ width: `${g.progress * 100}%` }} /></div></div>
-          ))}</div>}
-        </div>
-      )}
-    </Card>
-  );
-}
-
 export default function Overview() {
   const [order, setOrder] = useStored<string[]>("fi.overview.order", WIDGETS.map((w) => w.id));
   const [hidden, setHidden] = useStored<string[]>("fi.overview.hidden", []);
@@ -215,12 +152,12 @@ export default function Overview() {
     setOrder(next);
   };
   const render: Record<string, ReactNode> = {
-    market: <MarketWidget range={range} />, portfolio: <PortfolioWidget />, earnings: <EarningsWidget />,
-    news: <NewsWidget watchlistId={watchlistId} />, macro: <MacroWidget />, personal: <PersonalWidget />,
+    market: <MarketWidget range={range} />, earnings: <EarningsWidget />,
+    news: <NewsWidget watchlistId={watchlistId} />, macro: <MacroWidget />,
   };
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Workspace" title="Overview" description="Markets, earnings, your portfolio, news, the economy and your personal finances in one place."
+      <PageHeader eyebrow="Workspace" title="Overview" description="Markets, earnings, news and the economy in one place."
         actions={<Button size="sm" onClick={() => setEditing((v) => !v)}><Settings2 size={13} /> {editing ? "Done" : "Customize"}</Button>} />
       {editing && (
         <div className="panel grid gap-4 p-4 md:grid-cols-3">

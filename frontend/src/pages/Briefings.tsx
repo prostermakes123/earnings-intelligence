@@ -18,7 +18,6 @@ interface Briefing { id: number; briefing_date: string; trigger: string; created
     earnings: { recent: { ticker: string; company: string; earnings_date: string; expectations?: { eps?: Cmp; revenue?: Cmp } }[];
       upcoming_megacap: { ticker: string; company: string; earnings_date: string }[]; upcoming_watchlist: { symbol: string; date: string; hour: string }[] } | null;
     macro: { recent_releases: Indicator[]; rates: Indicator[] } | null;
-    portfolio: { portfolios: number; total_value: number; day_change: number | null; total_return_pct: number | null } | null;
     upcoming: { economic_releases: { date: string; release: string }[]; economic_calendar_note: string | null } | null;
   } }
 
@@ -45,7 +44,7 @@ export default function Briefings() {
   const schedule = list.data?.schedule;
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="System" title="Daily Briefings" description="A snapshot of markets, your watchlist and portfolio, earnings, news and macro data, with an optional AI summary."
+      <PageHeader eyebrow="System" title="Daily Briefings" description="A snapshot of markets, your watchlist, earnings, news and macro data, with an optional AI summary."
         actions={<Button variant="primary" size="sm" loading={busy} onClick={() => void run(async () => { const x = await api.post<Briefing>("/briefings/generate"); setB(x); setId(x.id); list.refetch(); })}>
           <Sparkles size={13} /> Generate now</Button>} />
       {schedule && <p className="text-[12px] text-muted">{schedule.enabled ? `Generated automatically once a day after ${String(schedule.hour_utc).padStart(2, "0")}:00 UTC while the backend is running.` : "Scheduled briefings are disabled (ECI_AUTOMATION=0)."}</p>}
@@ -72,12 +71,6 @@ export default function Briefings() {
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px]">{s.market?.map((q) => (
                   <div key={q.symbol} className="flex justify-between"><span className="text-muted">{q.label ?? q.symbol}</span>
                     {q.error ? <span className="text-faint">n/a</span> : <span className="num">{num(q.price, 2)} <Change value={q.change_pct} /></span>}</div>))}</div>
-              </Section>
-              <Section title="Portfolio" empty={!s.portfolio?.portfolios}>
-                {s.portfolio && <div className="space-y-1 text-[12px]"><div className="flex justify-between"><span className="text-muted">Total value</span><span className="num text-ink">{money(s.portfolio.total_value)}</span></div>
-                  <div className="flex justify-between"><span className="text-muted">Day change</span><span className="num">{money(s.portfolio.day_change)}</span></div>
-                  <div className="flex justify-between"><span className="text-muted">Total return</span><Change value={s.portfolio.total_return_pct} /></div>
-                  <Link to="/portfolio" className="text-[11px] text-accent">Open portfolio</Link></div>}
               </Section>
               <Section title="Watchlist movers" empty={!s.watchlist?.length}>
                 <div className="space-y-1 text-[12px]">{s.watchlist?.slice(0, 10).map((q) => (

@@ -30,8 +30,6 @@ from .routers import (
     news,
     notifications,
     paper_trading,
-    personal,
-    portfolio,
     predictor,
     quant,
     research,
@@ -55,8 +53,8 @@ app = FastAPI(
     title="Finance Intelligence API",
     version="2.0.0",
     description=(
-        "Personal financial research terminal: markets, earnings, portfolios, research, valuation, "
-        "personal finance, quantitative research, macro, alerts. Research output is not investment advice."
+        "Personal financial research terminal: markets, earnings, research, valuation, "
+        "quantitative research, macro, alerts, paper trading. Research output is not investment advice."
     ),
     docs_url="/api/docs",
     redoc_url="/api/redoc",
@@ -91,7 +89,7 @@ app.include_router(models_api.router)
 app.include_router(watchlist.router)
 app.include_router(notifications.router)
 app.include_router(settings_api.router)
-for _module in (markets, portfolio, research, valuation, personal, quant, macro, automation, paper_trading):
+for _module in (markets, research, valuation, quant, macro, automation, paper_trading):
     app.include_router(_module.router)
 
 

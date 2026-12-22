@@ -1,6 +1,6 @@
 # Finance Intelligence
 
-A personal financial research terminal. It started as Earnings Intelligence (post-earnings news sentiment for mega-cap companies) and now covers markets, screening, portfolios, valuation, SEC filings, quant research, macro data, personal finance, alerts and daily briefings.
+A personal financial research terminal. It started as Earnings Intelligence (post-earnings news sentiment for mega-cap companies) and now covers markets, screening, valuation, SEC filings, quant research, macro data, paper trading, alerts and daily briefings.
 
 It runs locally: a FastAPI backend with a SQLite database, and a React frontend.
 
@@ -8,13 +8,11 @@ It runs locally: a FastAPI backend with a SQLite database, and a React frontend.
 
 | Area | Pages | What it does |
 |---|---|---|
-| Workspace | Overview | Customizable dashboard widgets: markets, portfolio, earnings, news, macro, personal finance |
+| Workspace | Overview | Customizable dashboard widgets: markets, earnings, news, macro |
 | Markets | Markets, Screener, Watchlists, Earnings, News, Macro | Indices, yields and sectors. Fundamental screener. Multiple watchlists. Earnings sentiment dashboard (future, historical, compare, AI report). Categorized news. FRED indicators and the yield curve |
-| Investments | Portfolio, Valuation | Transaction ledger with CSV import, average-cost basis, TWR/MWR, benchmarks, allocation, correlation. DCF with sensitivity and scenarios. Comparable companies |
 | Research | AI Assistant, SEC Filings, Quant Lab | Retrieval-based Q&A with labelled sections and citations. EDGAR filings with section extraction and AI summaries. Backtests, CAPM, Fama-French, Black-Scholes, Monte Carlo, regression, optimization |
 | Autonomous trading | AI Paper Trading Agent, Trade History, Strategy Performance, Activity Log | Simulated $100,000 account traded by rule-based strategies with an AI veto and hard risk limits. No real orders, ever. See [docs/PAPER_TRADING.md](docs/PAPER_TRADING.md) |
-| Personal finance | Budget, Net Worth | Income and expenses (CSV import), budgets, recurring items, goals. Assets and liabilities, including portfolio value |
-| System | Alerts, Briefings, Historical, Settings | Price, earnings, news, valuation, portfolio and economic alerts. Daily briefings (manual or scheduled). Earnings archive. Configuration |
+| System | Alerts, Briefings, Historical, Settings | Price, earnings, news, valuation and economic alerts. Daily briefings (manual or scheduled). Earnings archive. Configuration |
 
 ## Setup (Windows CMD)
 
@@ -78,7 +76,7 @@ npm.cmd run build
 
 - API keys live only in `backend/.env`, which Git ignores. Never commit it.
 - Keys are never sent to the frontend. Finnhub keys travel in a request header, not the URL, and HTTP client URL logging is silenced.
-- No brokerage or bank credentials are stored. Portfolio and personal-finance data are entered manually and stay in the local database.
+- No brokerage or bank credentials are stored.
 
 ## Documentation
 

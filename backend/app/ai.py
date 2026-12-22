@@ -62,7 +62,6 @@ ALIASES = {"google": "GOOGL", "alphabet": "GOOGL", "facebook": "META", "nvidia":
            "mcdonald's": "MCD", "mcdonalds": "MCD", "coca-cola": "KO", "pepsico": "PEP", "palantir": "PLTR", "meta": "META"}
 MACRO_WORDS = ("inflation", "cpi", "pce", "fed", "federal reserve", "interest rate", "rates", "yield", "treasury", "gdp",
                "unemployment", "jobs", "recession", "curve", "economy", "macro", "fomc", "payroll")
-PORTFOLIO_WORDS = ("my portfolio", "my holdings", "my investments", "my positions", "portfolio's", "my stocks")
 SCREEN_WORDS = ("which companies", "which mega-cap", "find companies", "screen", "which stocks", "find stocks", "mega-cap companies", "mega cap")
 FILING_WORDS = ("10-k", "10k", "10-q", "10q", "8-k", "annual report", "filing", "risk factor")
 
@@ -186,9 +185,6 @@ def gather(question: str, session: Session, scope: str | None = None) -> tuple[S
                         article.get("url"), article.get("source") or "news", datetime.fromtimestamp(article.get("datetime") or 0, tz=timezone.utc).isoformat())
         except P.ProviderError:
             pass
-    if any(w in lower for w in PORTFOLIO_WORDS):
-        from .routers.portfolio import all_portfolio_snapshots
-        src.add("verified_data", "User's portfolios (from the local transaction ledger)", all_portfolio_snapshots(session), None, "Local database", date.today().isoformat())
     if any(w in lower for w in SCREEN_WORDS):
         from .routers.markets import screener_rows
         rows = screener_rows(session)

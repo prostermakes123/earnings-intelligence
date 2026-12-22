@@ -1,38 +1,36 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
-import Overview from "./pages/Overview";
-import Dashboard from "./pages/Dashboard";
-import Historical from "./pages/Historical";
-import FutureEarnings from "./pages/FutureEarnings";
-import EarningsCompare from "./pages/EarningsCompare";
-import MarketOverview from "./pages/MarketOverview";
-import Screener from "./pages/Screener";
-import Watchlists from "./pages/Watchlists";
-import FinancialNews from "./pages/FinancialNews";
-import Macro from "./pages/Macro";
-import Portfolio from "./pages/Portfolio";
-import Valuation from "./pages/Valuation";
-import Assistant from "./pages/Assistant";
-import SecFilings from "./pages/SecFilings";
-import QuantLab from "./pages/QuantLab";
-import Budgeting from "./pages/Budgeting";
-import NetWorth from "./pages/NetWorth";
-import Alerts from "./pages/Alerts";
-import Briefings from "./pages/Briefings";
-import PaperTrading from "./pages/PaperTrading";
-import Companies from "./pages/Companies";
-import CompanyProfile from "./pages/CompanyProfile";
-import Analyzer from "./pages/Analyzer";
-import Results from "./pages/Results";
-import SentimentTrends from "./pages/SentimentTrends";
-import Drift from "./pages/Drift";
-import EventStudy from "./pages/EventStudy";
-import Backtesting from "./pages/Backtesting";
-import Predictor from "./pages/Predictor";
-import ModelPerformance from "./pages/ModelPerformance";
-import Notifications from "./pages/Notifications";
-import Settings from "./pages/Settings";
-import NotFound from "./pages/NotFound";
+const Overview = lazy(() => import("./pages/Overview"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Historical = lazy(() => import("./pages/Historical"));
+const FutureEarnings = lazy(() => import("./pages/FutureEarnings"));
+const EarningsCompare = lazy(() => import("./pages/EarningsCompare"));
+const MarketOverview = lazy(() => import("./pages/MarketOverview"));
+const Screener = lazy(() => import("./pages/Screener"));
+const Watchlists = lazy(() => import("./pages/Watchlists"));
+const FinancialNews = lazy(() => import("./pages/FinancialNews"));
+const Macro = lazy(() => import("./pages/Macro"));
+const Valuation = lazy(() => import("./pages/Valuation"));
+const Assistant = lazy(() => import("./pages/Assistant"));
+const SecFilings = lazy(() => import("./pages/SecFilings"));
+const QuantLab = lazy(() => import("./pages/QuantLab"));
+const Alerts = lazy(() => import("./pages/Alerts"));
+const Briefings = lazy(() => import("./pages/Briefings"));
+const PaperTrading = lazy(() => import("./pages/PaperTrading"));
+const Companies = lazy(() => import("./pages/Companies"));
+const CompanyProfile = lazy(() => import("./pages/CompanyProfile"));
+const Analyzer = lazy(() => import("./pages/Analyzer"));
+const Results = lazy(() => import("./pages/Results"));
+const SentimentTrends = lazy(() => import("./pages/SentimentTrends"));
+const Drift = lazy(() => import("./pages/Drift"));
+const EventStudy = lazy(() => import("./pages/EventStudy"));
+const Backtesting = lazy(() => import("./pages/Backtesting"));
+const Predictor = lazy(() => import("./pages/Predictor"));
+const ModelPerformance = lazy(() => import("./pages/ModelPerformance"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const Settings = lazy(() => import("./pages/Settings"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 export default function App() {
   return (
@@ -47,13 +45,10 @@ export default function App() {
         <Route path="earnings/compare" element={<EarningsCompare />} />
         <Route path="news" element={<FinancialNews />} />
         <Route path="macro" element={<Macro />} />
-        <Route path="portfolio" element={<Portfolio />} />
         <Route path="valuation" element={<Valuation />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="sec" element={<SecFilings />} />
         <Route path="quant" element={<QuantLab />} />
-        <Route path="budget" element={<Budgeting />} />
-        <Route path="networth" element={<NetWorth />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="briefings" element={<Briefings />} />
         <Route path="paper/:tab?" element={<PaperTrading />} />

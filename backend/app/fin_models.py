@@ -1,7 +1,4 @@
 """Tables for the Finance Intelligence modules. Monetary amounts use Numeric (exact decimals).
-
-Personal-finance tables (budget_*, cash_flows, balance_items, net_worth_snapshots, financial_goals) hold
-private data and are never joined with or exposed through the public market-data endpoints.
 """
 from __future__ import annotations
 
@@ -86,31 +83,7 @@ class SecFilingAnalysis(Base):
     created_at = Column(DateTime, nullable=False, default=utcnow)
 
 
-# ---- investments --------------------------------------------------------------
-
-class Portfolio(Base):
-    __tablename__ = "portfolios"
-    id = Column(Integer, primary_key=True)
-    name = Column(String(120), nullable=False, unique=True)
-    base_currency = Column(String(8), nullable=False, default="USD")
-    created_at = Column(DateTime, nullable=False, default=utcnow)
-
-
-class PortfolioTransaction(Base):
-    """Holdings are derived from this ledger (never stored separately), so they cannot drift out of sync."""
-    __tablename__ = "portfolio_transactions"
-    id = Column(Integer, primary_key=True)
-    portfolio_id = Column(Integer, ForeignKey("portfolios.id", ondelete="CASCADE"), nullable=False, index=True)
-    trade_date = Column(Date, nullable=False, index=True)
-    kind = Column(String(16), nullable=False)  # buy | sell | dividend | split | deposit | withdrawal
-    ticker = Column(String(16), nullable=True)
-    quantity = Column(QTY, nullable=True)       # shares for buy/sell; split ratio (new per old) for split
-    price = Column(MONEY, nullable=True)        # per share
-    amount = Column(MONEY, nullable=True)       # cash amount for dividend/deposit/withdrawal
-    fees = Column(MONEY, nullable=False, default=0)
-    note = Column(String(300), nullable=False, default="")
-    created_at = Column(DateTime, nullable=False, default=utcnow)
-
+# ---- valuation ----------------------------------------------------------------
 
 class ValuationModel(Base):
     __tablename__ = "valuation_models"
@@ -120,65 +93,6 @@ class ValuationModel(Base):
     assumptions_json = Column(Text, nullable=False)
     result_json = Column(Text, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
-
-
-# ---- personal finance (private) -------------------------------------------------
-
-class BudgetCategory(Base):
-    __tablename__ = "budget_categories"
-    id = Column(Integer, primary_key=True)
-    name = Column(String(80), nullable=False, unique=True)
-    monthly_limit = Column(MONEY, nullable=False, default=0)
-
-
-class CashFlow(Base):
-    __tablename__ = "cash_flows"
-    id = Column(Integer, primary_key=True)
-    kind = Column(String(10), nullable=False)  # income | expense
-    flow_date = Column(Date, nullable=False, index=True)
-    amount = Column(MONEY, nullable=False)     # always positive; kind gives the direction
-    category = Column(String(80), nullable=False, default="Uncategorized")
-    description = Column(String(300), nullable=False, default="")
-    import_key = Column(String(200), nullable=True, unique=True)  # dedupes repeated CSV imports
-    created_at = Column(DateTime, nullable=False, default=utcnow)
-
-
-class RecurringFlow(Base):
-    """Template counted in every month from start_month on (until end_month, if set)."""
-    __tablename__ = "recurring_flows"
-    id = Column(Integer, primary_key=True)
-    kind = Column(String(10), nullable=False)
-    amount = Column(MONEY, nullable=False)
-    category = Column(String(80), nullable=False, default="Uncategorized")
-    description = Column(String(300), nullable=False, default="")
-    start_month = Column(String(7), nullable=False)  # YYYY-MM
-    end_month = Column(String(7), nullable=True)
-
-
-class FinancialGoal(Base):
-    __tablename__ = "financial_goals"
-    id = Column(Integer, primary_key=True)
-    name = Column(String(120), nullable=False)
-    target_amount = Column(MONEY, nullable=False)
-    current_amount = Column(MONEY, nullable=False, default=0)
-    target_date = Column(Date, nullable=True)
-
-
-class BalanceItem(Base):
-    __tablename__ = "balance_items"
-    id = Column(Integer, primary_key=True)
-    side = Column(String(10), nullable=False)       # asset | liability
-    category = Column(String(40), nullable=False)   # cash, savings, investments, other / credit_card, loan, other
-    name = Column(String(120), nullable=False)
-    value = Column(MONEY, nullable=False)
-    updated_at = Column(DateTime, nullable=False, default=utcnow)
-
-
-class NetWorthSnapshot(Base):
-    __tablename__ = "net_worth_snapshots"
-    snapshot_date = Column(Date, primary_key=True)
-    assets = Column(MONEY, nullable=False)
-    liabilities = Column(MONEY, nullable=False)
 
 
 # ---- automation & research ---------------------------------------------------------

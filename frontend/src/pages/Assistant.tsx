@@ -10,7 +10,7 @@ interface Message { id: number; role: "user" | "assistant"; content: { question?
 interface SessionDetail { id: number; title: string; messages: Message[] }
 
 const EXAMPLES = ["Why did NVDA move after its latest earnings?", "Compare MSFT and GOOGL operating margins and valuation.",
-  "What changed in AAPL's latest 10-K risk factors?", "How exposed is my portfolio to the technology sector?",
+  "What changed in AAPL's latest 10-K risk factors?",
   "Which large-cap stocks in the screener have the highest ROE?", "How do current Treasury yields compare with a year ago?"];
 
 export default function Assistant() {
@@ -44,7 +44,7 @@ export default function Assistant() {
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader eyebrow="Research" title="AI Research Assistant"
-        description="Answers are built from data retrieved for each question (quotes, fundamentals, earnings, SEC filings, news, macro and your portfolio) and cite their sources. Each section is labelled by kind." />
+        description="Answers are built from data retrieved for each question (quotes, fundamentals, earnings, SEC filings, news and macro) and cite their sources. Each section is labelled by kind." />
       <div className="flex flex-wrap gap-1.5">{Object.keys(KIND_LABEL).map((k) => <KindBadge key={k} kind={k} />)}</div>
       <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
         <Card title="Sessions" bodyClass="p-2" action={<button type="button" onClick={() => setSid(null)} className="flex items-center gap-1 text-[11px] text-accent"><Plus size={12} /> New</button>}>
@@ -78,7 +78,7 @@ export default function Assistant() {
           <ErrorBox message={error ?? detail.error} />
           <div ref={bottom} />
           <form className="panel sticky bottom-3 flex gap-2 p-2" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
-            <Textarea rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={sid ? "Ask a follow-up…" : "Ask about a company, earnings, filings, your portfolio or the economy"}
+            <Textarea rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={sid ? "Ask a follow-up…" : "Ask about a company, earnings, filings or the economy"}
               aria-label="Research question" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(question); } }} />
             <Button variant="primary" type="submit" loading={busy} disabled={question.trim().length < 3} className="self-end"><Send size={13} /> Ask</Button>
           </form>

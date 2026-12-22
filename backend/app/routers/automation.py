@@ -36,7 +36,6 @@ RULE_TYPES = {
     "daily_move": "Daily move of at least threshold %", "watchlist_move": "Any watchlist stock moves at least threshold % (params.watchlist_id)",
     "earnings_upcoming": "Company reports within threshold days", "earnings_surprise": "EPS surprise of at least threshold % (absolute)",
     "news": "New articles mention the company", "pe_above": "P/E (TTM) rises above threshold", "pe_below": "P/E (TTM) falls below threshold",
-    "portfolio_move": "Portfolio value moves at least threshold % in a day (params.portfolio_id, or all)",
     "economic_release": "New observation for a FRED series (params.series_id)",
 }
 NEEDS_TICKER = {"price_above", "price_below", "daily_move", "earnings_upcoming", "earnings_surprise", "news", "pe_above", "pe_below"}
@@ -182,16 +181,6 @@ def evaluate(session: Session, r: AlertRule) -> str | None:
         pe = P.market.get_metrics(t).get("peTTM")
         if pe is not None and not cooling and ((r.rule_type == "pe_above" and pe > th) or (r.rule_type == "pe_below" and pe < th)):
             msg = f"{t} P/E (TTM) is {pe:.1f}, {'above' if r.rule_type == 'pe_above' else 'below'} your {th:g} alert."
-    elif r.rule_type == "portfolio_move":
-        from .portfolio import portfolios_summary, snapshot, _portfolio
-        if params.get("portfolio_id"):
-            s = snapshot(session, _portfolio(session, int(params["portfolio_id"])))["summary"]
-            change = s["day_change_pct"]
-        else:
-            s = portfolios_summary(session)
-            change = s["day_change"] / (s["total_value"] - s["day_change"]) if s["day_change"] is not None and s["total_value"] - s["day_change"] else None
-        if change is not None and abs(change) * 100 >= th and not cooling:
-            msg = f"Portfolio value moved {change * 100:+.2f}% today (alert at {th:g}%)."
     elif r.rule_type == "economic_release":
         latest = P.economy.get_indicator(str(params["series_id"]).upper())
         if state.get("date") and state["date"] != latest["date"]:
@@ -235,7 +224,6 @@ def check_now(session: Session = Depends(get_db)):
 def build_briefing(session: Session) -> dict:
     from .macro import snapshot as macro_snapshot
     from .markets import INDICES, YIELDS
-    from .portfolio import portfolios_summary
     from .research import store_articles
     sections, errors = {}, []
 
@@ -292,7 +280,6 @@ def build_briefing(session: Session) -> dict:
         return {"recent_releases": [i for i in snap["indicators"] if i["date"] >= cutoff and i["frequency"] != "daily"],
                 "rates": [i for i in snap["indicators"] if i["frequency"] == "daily"], "yield_curve": snap["yield_curve"]}
     safe("macro", macro)
-    safe("portfolio", lambda: portfolios_summary(session))
 
     def upcoming_events():
         from .macro import calendar
@@ -304,7 +291,7 @@ def build_briefing(session: Session) -> dict:
 
 
 BRIEFING_PROMPT = """Write a concise morning briefing from the JSON data below (market data, headlines, watchlist, earnings,
-macro, the user's portfolio). Use only figures present in the data; attribute news to its outlet; no predictions or advice.
+and macro). Use only figures present in the data; attribute news to its outlet; no predictions or advice.
 Return JSON {"summary": str (3-5 sentences), "highlights": [str] (max 6), "watch_today": [str] (max 4)}."""
 
 

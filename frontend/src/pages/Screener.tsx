@@ -127,7 +127,7 @@ export default function Screener() {
         </Card>
       </div>
       {state && state.errors.length > 0 && <Note>Last refresh skipped {state.errors.length} ticker(s): {state.errors.slice(0, 5).join("; ")}</Note>}
-      <Note>Universe: about 110 large US companies plus any ticker on your watchlists or in your portfolios. Fundamentals refresh daily in the background. A full-market screen would need a paid data feed.</Note>
+      <Note>Universe: about 110 large US companies plus any ticker on your watchlists. Fundamentals refresh daily in the background. A full-market screen would need a paid data feed.</Note>
     </div>
   );
 }

@@ -25,7 +25,7 @@ YIELDS = [("^IRX", "13-week T-bill"), ("^FVX", "5-year Treasury"), ("^TNX", "10-
 SECTORS = [("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health Care"), ("XLY", "Consumer Discretionary"),
            ("XLP", "Consumer Staples"), ("XLE", "Energy"), ("XLI", "Industrials"), ("XLC", "Communication Services"),
            ("XLU", "Utilities"), ("XLB", "Materials"), ("XLRE", "Real Estate")]
-# Screener universe: large US companies (single share class tickers) plus any watchlist or portfolio ticker.
+# Screener universe: large US companies (single share class tickers) plus any watchlist ticker.
 # shortcut: fixed list of ~110 large caps; a full-market universe needs a paid screener feed.
 UNIVERSE = """AAPL MSFT NVDA GOOGL AMZN META AVGO TSLA LLY JPM V WMT XOM UNH MA ORCL COST HD PG JNJ NFLX ABBV BAC KO CRM
 CVX MRK AMD PEP TMO ADBE WFC CSCO ACN LIN MCD ABT IBM GE PM DIS INTU TXN QCOM CAT VZ AMGN NOW ISRG GS PFE T CMCSA
@@ -143,9 +143,7 @@ def normalize_metrics(metrics: dict, profile: dict, quote: dict | None) -> dict:
 
 
 def universe(session: Session) -> list[str]:
-    from ..fin_models import PortfolioTransaction
     extra = set(session.scalars(select(WatchlistEntry.ticker)).all())
-    extra |= {t for t in session.scalars(select(PortfolioTransaction.ticker)).all() if t}
     extra |= set(session.scalars(select(SecurityMetrics.ticker)).all())
     return list(dict.fromkeys(UNIVERSE + sorted(extra)))
 

@@ -17,7 +17,7 @@
 
 ## Phase 2: investments (done)
 
-- Portfolio ledger, CSV import, holdings, TWR and MWR, benchmarks, allocation, concentration, correlation.
+- Portfolio ledger, CSV import, holdings, TWR and MWR, benchmarks, allocation, concentration, correlation (removed in December 2026, together with its tables).
 - DCF with sensitivity, scenarios, validation and saved models; comparable companies.
 
 ## Phase 3: research (done)
@@ -31,6 +31,7 @@
 
 - Budget: cash flows, CSV import, categories, recurring items, goals.
 - Net worth: balances, linked portfolio value, history.
+- Budget and net worth were removed in December 2026, together with their tables.
 - Alerts (in-app; email when SMTP is configured) and daily briefings (manual and scheduled).
 
 ## Phase 5: autonomous paper trading (done)

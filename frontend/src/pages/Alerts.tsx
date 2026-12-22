@@ -13,22 +13,20 @@ interface Alerts { rules: Rule[]; types: Record<string, string>; email_configure
 
 const NEEDS_TICKER = new Set(["price_above", "price_below", "daily_move", "earnings_upcoming", "earnings_surprise", "news", "pe_above", "pe_below"]);
 const THRESHOLD: Record<string, string> = { price_above: "Price ($)", price_below: "Price ($)", daily_move: "Move (%)", watchlist_move: "Move (%)",
-  earnings_upcoming: "Days ahead", earnings_surprise: "Surprise (%)", pe_above: "P/E", pe_below: "P/E", portfolio_move: "Move (%)" };
+  earnings_upcoming: "Days ahead", earnings_surprise: "Surprise (%)", pe_above: "P/E", pe_below: "P/E" };
 
 export default function Alerts() {
   const [v, setV] = useState(0);
   const data = useApi<Alerts>(`/alerts?v=${v}`);
   const watchlists = useApi<{ watchlists: { id: number; name: string }[] }>("/watchlists");
-  const portfolios = useApi<{ portfolios: { id: number; name: string }[] }>("/portfolios");
   const { busy, error, run } = useAction();
   const [result, setResult] = useState<{ fired: { message: string }[]; errors: string[] } | null>(null);
-  const [f, setF] = useState({ rule_type: "price_above", ticker: "", threshold: "", watchlist_id: "", portfolio_id: "", series_id: "CPIAUCSL", email: false });
+  const [f, setF] = useState({ rule_type: "price_above", ticker: "", threshold: "", watchlist_id: "", series_id: "CPIAUCSL", email: false });
   const d = data.data;
   const t = f.rule_type;
   const submit = () => void run(async () => {
     const params: Record<string, string | number> = {};
     if (t === "watchlist_move" && f.watchlist_id) params.watchlist_id = Number(f.watchlist_id);
-    if (t === "portfolio_move" && f.portfolio_id) params.portfolio_id = Number(f.portfolio_id);
     if (t === "economic_release") params.series_id = f.series_id.trim().toUpperCase();
     await api.post("/alerts", { rule_type: t, ticker: NEEDS_TICKER.has(t) ? f.ticker : null, threshold: THRESHOLD[t] ? Number(f.threshold) : null, params, email: f.email, active: true });
     setF({ ...f, ticker: "", threshold: "" });
@@ -60,8 +58,6 @@ export default function Alerts() {
           {THRESHOLD[t] && <Input inputMode="decimal" placeholder={THRESHOLD[t]} value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} required aria-label={THRESHOLD[t]} />}
           {t === "watchlist_move" && <Select value={f.watchlist_id} onChange={(e) => setF({ ...f, watchlist_id: e.target.value })} aria-label="Watchlist">
             <option value="">All watchlists</option>{watchlists.data?.watchlists.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>}
-          {t === "portfolio_move" && <Select value={f.portfolio_id} onChange={(e) => setF({ ...f, portfolio_id: e.target.value })} aria-label="Portfolio">
-            <option value="">All portfolios</option>{portfolios.data?.portfolios.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>}
           {t === "economic_release" && <Input placeholder="FRED series, e.g. CPIAUCSL" value={f.series_id} onChange={(e) => setF({ ...f, series_id: e.target.value })} required aria-label="FRED series id" />}
           <label className="flex items-center gap-2 text-[12px] text-muted" title={d?.email_configured ? "" : "Email is not configured"}>
             <input type="checkbox" checked={f.email} disabled={!d?.email_configured} onChange={(e) => setF({ ...f, email: e.target.checked })} /> Also email</label>

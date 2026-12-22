@@ -4,9 +4,8 @@ SQLite by default (`data/earnings.db`, ignored by Git). PostgreSQL works through
 
 ## Conventions
 
-- Money columns (`price`, `amount`, `fees`, `value`, `monthly_limit`, and so on) are `NUMERIC(20, 4)`; quantities are `NUMERIC(24, 8)`. The API returns them as numbers; calculations use `Decimal`.
+- Money columns (`price`, `amount`, `fees`, `value`, and so on) are `NUMERIC(20, 4)`; quantities are `NUMERIC(24, 8)`. The API returns them as numbers; calculations use `Decimal`.
 - Timestamps are stored as naive UTC and returned with a `Z` suffix.
-- Holdings are not stored. They are derived from `portfolio_transactions` on every request.
 - `data_cache` holds provider responses (JSON) with `expires_at`, `source` and `fetched_at`. It can be cleared at any time without data loss.
 
 ## Main groups
@@ -15,10 +14,9 @@ SQLite by default (`data/earnings.db`, ignored by Git). PostgreSQL works through
 |---|---|
 | Earnings Intelligence | `earnings_news_events`, `upcoming_earnings_events`, `market_cap_cache`, and the transcript-analysis tables (`companies`, `transcripts`, `earnings_calls`, `transcript_segments`, `segment_sentiments`, `sentiment_results`, `financial_events`, `stock_prices`, `event_studies`, `backtest_runs`, `model_experiments`) |
 | Markets | `security_metrics`, `watchlist_lists`, `watchlist_entries`, `news_articles`, `news_analysis`, `sec_filing_analysis` (the older single-list `watchlists` table is migrated into `watchlist_lists` on first use) |
-| Investments | `portfolios`, `portfolio_transactions`, `valuation_models` |
-| Personal finance | `budget_categories`, `cash_flows`, `recurring_flows`, `financial_goals`, `balance_items`, `net_worth_snapshots` |
+| Valuation | `valuation_models` |
 | Automation and AI | `alert_rules`, `daily_briefings`, `ai_research_sessions`, `ai_research_messages`, `notifications`, `users` (single local user) |
-| Paper trading (simulated) | `paper_trading_accounts`, `paper_account_snapshots`, `paper_positions`, `paper_orders`, `paper_trades`, `paper_trade_decisions`, `paper_agent_settings`, `paper_agent_logs`, `paper_strategies`, `paper_strategy_performance`, `paper_risk_events`. Separate from `portfolios`; nothing is shared with the real-portfolio ledger |
+| Paper trading (simulated) | `paper_trading_accounts`, `paper_account_snapshots`, `paper_positions`, `paper_orders`, `paper_trades`, `paper_trade_decisions`, `paper_agent_settings`, `paper_agent_logs`, `paper_strategies`, `paper_strategy_performance`, `paper_risk_events`. Self-contained; shares no tables with the rest of the app |
 | Infrastructure | `data_cache`, `alembic_version`, `app_settings` |
 
 ## Tables (generated from the SQLAlchemy models)
@@ -71,38 +69,6 @@ SQLite by default (`data/earnings.db`, ignored by Git). PostgreSQL works through
 | id | INTEGER | PK |
 | params_json | TEXT | not null |
 | results_json | TEXT | not null |
-| created_at | DATETIME | not null |
-
-### `balance_items`
-
-| Column | Type | Notes |
-|---|---|---|
-| id | INTEGER | PK |
-| side | VARCHAR(10) | not null |
-| category | VARCHAR(40) | not null |
-| name | VARCHAR(120) | not null |
-| value | NUMERIC(20, 4) | not null |
-| updated_at | DATETIME | not null |
-
-### `budget_categories`
-
-| Column | Type | Notes |
-|---|---|---|
-| id | INTEGER | PK |
-| name | VARCHAR(80) | unique, not null |
-| monthly_limit | NUMERIC(20, 4) | not null |
-
-### `cash_flows`
-
-| Column | Type | Notes |
-|---|---|---|
-| id | INTEGER | PK |
-| kind | VARCHAR(10) | not null |
-| flow_date | DATE | indexed, not null |
-| amount | NUMERIC(20, 4) | not null |
-| category | VARCHAR(80) | not null |
-| description | VARCHAR(300) | not null |
-| import_key | VARCHAR(200) | unique |
 | created_at | DATETIME | not null |
 
 ### `companies`
@@ -187,16 +153,6 @@ SQLite by default (`data/earnings.db`, ignored by Git). PostgreSQL works through
 | sentiment_score | FLOAT | not null |
 | topic | VARCHAR(120) | not null |
 
-### `financial_goals`
-
-| Column | Type | Notes |
-|---|---|---|
-| id | INTEGER | PK |
-| name | VARCHAR(120) | not null |
-| target_amount | NUMERIC(20, 4) | not null |
-| current_amount | NUMERIC(20, 4) | not null |
-| target_date | DATE |  |
-
 ### `market_cap_cache`
 
 | Column | Type | Notes |
@@ -225,14 +181,6 @@ SQLite by default (`data/earnings.db`, ignored by Git). PostgreSQL works through
 | confusion_json | TEXT | not null |
 | report_json | TEXT | not null |
 | created_at | DATETIME | not null |
-
-### `net_worth_snapshots`
-
-| Column | Type | Notes |
-|---|---|---|
-| snapshot_date | DATE | PK |
-| assets | NUMERIC(20, 4) | not null |
-| liabilities | NUMERIC(20, 4) | not null |
 
 ### `news_analysis`
 
@@ -475,43 +423,6 @@ Unique together: account_id, ticker.
 | entries_blocked_date | DATE |  |
 | created_at | DATETIME | not null |
 | archived_at | DATETIME |  |
-
-### `portfolio_transactions`
-
-| Column | Type | Notes |
-|---|---|---|
-| id | INTEGER | PK |
-| portfolio_id | INTEGER | FK → portfolios.id, indexed, not null |
-| trade_date | DATE | indexed, not null |
-| kind | VARCHAR(16) | not null |
-| ticker | VARCHAR(16) |  |
-| quantity | NUMERIC(24, 8) |  |
-| price | NUMERIC(20, 4) |  |
-| amount | NUMERIC(20, 4) |  |
-| fees | NUMERIC(20, 4) | not null |
-| note | VARCHAR(300) | not null |
-| created_at | DATETIME | not null |
-
-### `portfolios`
-
-| Column | Type | Notes |
-|---|---|---|
-| id | INTEGER | PK |
-| name | VARCHAR(120) | unique, not null |
-| base_currency | VARCHAR(8) | not null |
-| created_at | DATETIME | not null |
-
-### `recurring_flows`
-
-| Column | Type | Notes |
-|---|---|---|
-| id | INTEGER | PK |
-| kind | VARCHAR(10) | not null |
-| amount | NUMERIC(20, 4) | not null |
-| category | VARCHAR(80) | not null |
-| description | VARCHAR(300) | not null |
-| start_month | VARCHAR(7) | not null |
-| end_month | VARCHAR(7) |  |
 
 ### `sec_filing_analysis`
 
