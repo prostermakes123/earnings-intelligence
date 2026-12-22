@@ -1,13 +1,13 @@
 import clsx from "clsx";
 
 export const SERIES_COLORS = [
-  "#C8A464",
+  "#00C805",
   "#8FAFD6",
-  "#A9B1BE",
-  "#E5484D",
+  "#9EA3A8",
+  "#FF5000",
   "#A493D6",
   "#6FBFA8",
-  "#E0954A",
+  "#F5B700",
   "#9A978F",
   "#9CC3D9",
   "#D58BB0",

@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
-/* Graphite desk: warm graphite surfaces, one brass accent, green and red only for gains and losses. */
+/* Green on black, in the style of retail brokerage apps: one bright green for the accent and for gains, orange-red for losses. */
 @theme {
-  --color-base: #17181B;
-  --color-surface: #1C1D21;
-  --color-panel: #212328;
-  --color-raised: #292B30;
-  --color-line: #33353B;
-  --color-line-soft: #2A2C31;
-  --color-accent: #C8A464;
-  --color-accent-light: #E2C68C;
-  --color-pos: #3FB27F;
-  --color-neg: #E5484D;
-  --color-neu: #A9B1BE;
-  --color-warn: #E0954A;
+  --color-base: #000000;
+  --color-surface: #0A0B0C;
+  --color-panel: #0F1012;
+  --color-raised: #1A1C1F;
+  --color-line: #26292D;
+  --color-line-soft: #1A1C1F;
+  --color-accent: #00C805;
+  --color-accent-light: #5BE35E;
+  --color-pos: #00C805;
+  --color-neg: #FF5000;
+  --color-neu: #9EA3A8;
+  --color-warn: #F5B700;
   --color-info: #8FAFD6;
-  --color-ink: #ECEAE4;
-  --color-muted: #A19E96;
-  --color-faint: #747169;
+  --color-ink: #FFFFFF;
+  --color-muted: #9BA0A6;
+  --color-faint: #6B7075;
 
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
@@ -34,7 +34,7 @@
     line-height: 1.5;
   }
   ::selection {
-    background: rgba(200, 164, 100, 0.28);
+    background: rgba(0, 200, 5, 0.3);
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
@@ -52,7 +52,7 @@
     border-radius: 6px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #45484F;
+    background: #3A3E43;
   }
   input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(0.7);
@@ -130,7 +130,7 @@
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #212328 0%, #2A2C31 50%, #212328 100%);
+  background: linear-gradient(90deg, #0F1012 0%, #1A1C1F 50%, #0F1012 100%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
 }

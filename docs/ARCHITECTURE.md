@@ -57,7 +57,7 @@ The earnings dashboard has its own twice-daily refresh (`ECI_AUTO_REFRESH_HOURS_
 | Path | Purpose |
 |---|---|
 | `App.tsx` | Routes. Old URLs (`/dashboard`, `/watchlist`) redirect to their new pages |
-| `components/Layout.tsx` | Sidebar: Overview, then Markets, Research, Simulated trading and Your setup. Theme tokens (Graphite desk palette, IBM Plex) live in `src/index.css` |
+| `components/Layout.tsx` | Sidebar: Overview, then Markets, Research, Simulated trading and Your setup. Theme tokens (green on black, IBM Plex) live in `src/index.css` |
 | `components/fi.tsx` | Shared formatting, cards, data table (sort, search, column chooser), charts, AI answer rendering with provenance badges |
 | `components/EarningsExtras.tsx` | Earnings tabs and the AI earnings report panel |
 | `pages/*` | One file per page |

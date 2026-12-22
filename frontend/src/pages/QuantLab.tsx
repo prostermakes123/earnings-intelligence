@@ -247,11 +247,11 @@ function PortfolioTab() {
           <Card title="Efficient frontier" subtitle={`${opt.start} → ${opt.end} · annualized`} footer={`${opt.note} ${opt.risk_free_note}`}>
             <div className="h-[280px]"><ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-                <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" />
-                <XAxis type="number" dataKey="volatility" name="Volatility" tickFormatter={pct} tick={{ fill: "#A19E96", fontSize: 11 }} domain={["auto", "auto"]} />
-                <YAxis type="number" dataKey="expected_return" name="Return" tickFormatter={pct} tick={{ fill: "#A19E96", fontSize: 11 }} width={48} domain={["auto", "auto"]} />
+                <CartesianGrid stroke="#1A1C1F" strokeDasharray="3 4" />
+                <XAxis type="number" dataKey="volatility" name="Volatility" tickFormatter={pct} tick={{ fill: "#9BA0A6", fontSize: 11 }} domain={["auto", "auto"]} />
+                <YAxis type="number" dataKey="expected_return" name="Return" tickFormatter={pct} tick={{ fill: "#9BA0A6", fontSize: 11 }} width={48} domain={["auto", "auto"]} />
                 <ZAxis range={[40, 40]} />
-                <Tooltip formatter={(v) => pct(Number(v))} contentStyle={{ background: "#1C1D21", border: "1px solid #33353B", fontSize: 11 }} />
+                <Tooltip formatter={(v) => pct(Number(v))} contentStyle={{ background: "#0A0B0C", border: "1px solid #26292D", fontSize: 11 }} />
                 <Scatter name="Frontier" data={opt.frontier} fill={PALETTE[0]} line={{ stroke: PALETTE[0] }} />
                 <Scatter name="Assets" data={opt.assets} fill={PALETTE[2]} />
               </ScatterChart>

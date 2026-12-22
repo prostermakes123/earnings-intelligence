@@ -92,7 +92,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 text-[12px] font-medium leading-4",
+        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-medium leading-4",
         TONE_CLASSES[tone],
         className,
       )}
@@ -208,18 +208,18 @@ export function Button({
   loading?: boolean;
 }) {
   const variants = {
-    primary: "bg-accent text-[#1E1708] hover:bg-accent-light border-accent font-semibold",
-    secondary: "bg-raised text-ink hover:bg-[#32343A] border-line",
+    primary: "bg-accent text-[#000000] hover:bg-accent-light border-accent font-semibold",
+    secondary: "bg-raised text-ink hover:bg-[#24272B] border-line",
     ghost: "bg-transparent text-muted hover:text-ink hover:bg-white/[0.04] border-transparent",
     danger: "bg-neg/10 text-neg hover:bg-neg/15 border-neg/30",
   };
-  const sizes = { sm: "h-8 px-3 text-[12px]", md: "h-9 px-4 text-[13px]" };
+  const sizes = { sm: "h-8 px-4 text-[12.5px]", md: "h-10 px-5 text-[13.5px]" };
   return (
     <button
       {...props}
       disabled={props.disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-ring",
+        "inline-flex items-center justify-center gap-2 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-ring",
         variants[variant],
         sizes[size],
         className,
@@ -240,7 +240,7 @@ export function IconButton({
     <button
       {...props}
       className={cn(
-        "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white/[0.02] text-muted transition-colors hover:bg-white/[0.06] hover:text-ink",
+        "inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white/[0.02] text-muted transition-colors hover:bg-white/[0.06] hover:text-ink",
         className,
       )}
     >

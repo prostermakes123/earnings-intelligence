@@ -52,7 +52,7 @@ function MarketWidget({ range }: { range: string }) {
           </div>
         )}
         <p className="mt-2 text-[12px] text-faint">Yahoo Finance, may be delayed{spx?.as_of ? `. Last price ${new Date(spx.as_of).toLocaleString()}` : ""}.</p>
-        {chart.data && <div className="mt-3"><LineChartSimple data={chart.data.prices} series={[{ key: "close", name: "S&P 500" }]} height={190} yFormat={(v) => num(v, 0)} /></div>}
+        {chart.data && <div className="mt-3"><LineChartSimple data={chart.data.prices} series={[{ key: "close", name: "S&P 500", color: up ? "#00C805" : "#FF5000" }]} height={190} yFormat={(v) => num(v, 0)} /></div>}
       </div>
       <div className="border-t border-line-soft bg-surface/60 px-5 py-4 lg:border-l lg:border-t-0">
         {m.data && <>

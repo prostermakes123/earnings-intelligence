@@ -66,7 +66,7 @@ function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2.5">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M3 17 8.5 11l4 3.5L21 5" stroke="#C8A464" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M3 17 8.5 11l4 3.5L21 5" stroke="#00C805" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <span className="font-display text-[16px] font-semibold tracking-tight text-ink">Finance Intelligence</span>
     </Link>
@@ -155,7 +155,7 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
         </kbd>
       </form>
       {open && query.trim() && (
-        <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-lg border border-line bg-[#292B30] shadow-2xl">
+        <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-lg border border-line bg-[#1A1C1F] shadow-2xl">
           {loading && <div className="px-3 py-3 text-[12px] text-muted">Searching…</div>}
           {!loading && results.length === 0 && (
             <div className="px-3 py-3 text-[12px] text-muted">No tracked company matches “{query.trim()}”.</div>
@@ -209,7 +209,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     cn(
                       "group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] transition-colors",
                       isActive
-                        ? "bg-raised font-medium text-ink shadow-[inset_2px_0_0_0_#C8A464]"
+                        ? "bg-raised font-medium text-ink shadow-[inset_2px_0_0_0_#00C805]"
                         : "text-muted hover:bg-white/[0.04] hover:text-ink",
                     )
                   }
@@ -270,7 +270,7 @@ export function Layout() {
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[250px] border-r border-line bg-[#292B30] shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 w-[250px] border-r border-line bg-[#1A1C1F] shadow-2xl">
             <button
               onClick={() => setDrawer(false)}
               className="absolute right-3 top-4 z-10 text-muted hover:text-ink"

@@ -238,16 +238,16 @@ export default function EventStudy() {
               <div className="px-3 pb-2 pt-4" style={{ height: 300 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={windows} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
-                    <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} width={52} tickFormatter={(value) => `${Number(value).toFixed(1)}%`} />
+                    <CartesianGrid stroke="#1A1C1F" strokeDasharray="3 4" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fill: "#9BA0A6", fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: "#9BA0A6", fontSize: 11 }} axisLine={false} tickLine={false} width={52} tickFormatter={(value) => `${Number(value).toFixed(1)}%`} />
                     <Tooltip content={<ChartTooltip formatter={(value: number) => `${Number(value).toFixed(2)}%`} />} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
-                    <ReferenceLine y={0} stroke="#45484F" strokeDasharray="2 3" />
-                    <Bar dataKey="average_return" name="Stock" fill="#C8A464" fillOpacity={0.85} radius={[3, 3, 0, 0]} maxBarSize={20} />
+                    <ReferenceLine y={0} stroke="#3A3E43" strokeDasharray="2 3" />
+                    <Bar dataKey="average_return" name="Stock" fill="#00C805" fillOpacity={0.85} radius={[3, 3, 0, 0]} maxBarSize={20} />
                     <Bar dataKey="average_benchmark" name="Benchmark" fill="#8FAFD6" fillOpacity={0.7} radius={[3, 3, 0, 0]} maxBarSize={20} />
                     <Bar dataKey="average_abnormal" name="Abnormal" radius={[3, 3, 0, 0]} maxBarSize={20}>
                       {windows.map((entry) => (
-                        <Cell key={entry.size} fill={(entry.average_abnormal ?? 0) >= 0 ? "#3FB27F" : "#E5484D"} fillOpacity={0.9} />
+                        <Cell key={entry.size} fill={(entry.average_abnormal ?? 0) >= 0 ? "#00C805" : "#FF5000"} fillOpacity={0.9} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -273,12 +273,12 @@ export default function EventStudy() {
                 <div className="px-3 pb-2 pt-4" style={{ height: 264 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart margin={{ top: 8, right: 14, left: -16, bottom: 0 }}>
-                      <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" />
+                      <CartesianGrid stroke="#1A1C1F" strokeDasharray="3 4" />
                       <XAxis
                         type="number"
                         dataKey="score"
                         domain={[-1, 1]}
-                        tick={{ fill: "#A19E96", fontSize: 11 }}
+                        tick={{ fill: "#9BA0A6", fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                         tickFormatter={(value) => Number(value).toFixed(1)}
@@ -287,7 +287,7 @@ export default function EventStudy() {
                       <YAxis
                         type="number"
                         dataKey="abnormal"
-                        tick={{ fill: "#A19E96", fontSize: 11 }}
+                        tick={{ fill: "#9BA0A6", fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                         width={52}
@@ -295,15 +295,15 @@ export default function EventStudy() {
                         name="Abnormal"
                       />
                       <ZAxis range={[64, 64]} />
-                      <ReferenceLine x={0} stroke="#45484F" strokeDasharray="2 3" />
-                      <ReferenceLine y={0} stroke="#45484F" strokeDasharray="2 3" />
+                      <ReferenceLine x={0} stroke="#3A3E43" strokeDasharray="2 3" />
+                      <ReferenceLine y={0} stroke="#3A3E43" strokeDasharray="2 3" />
                       <Tooltip
-                        cursor={{ strokeDasharray: "3 3", stroke: "#3A3D44" }}
+                        cursor={{ strokeDasharray: "3 3", stroke: "#2E3236" }}
                         content={({ active, payload }: any) => {
                           if (!active || !payload?.length) return null;
                           const point = payload[0].payload;
                           return (
-                            <div className="rounded-lg border border-line bg-[#292B30]/95 px-3 py-2 text-[12px] shadow-xl">
+                            <div className="rounded-lg border border-line bg-[#1A1C1F]/95 px-3 py-2 text-[12px] shadow-xl">
                               <div className="font-medium text-ink">{point.period}</div>
                               <div className="mt-1 text-muted">Sentiment {fmtScore(point.score)}</div>
                               <div className="text-muted">Abnormal {point.abnormal.toFixed(2)}%</div>
@@ -311,7 +311,7 @@ export default function EventStudy() {
                           );
                         }}
                       />
-                      <Scatter data={scatter} fill="#C8A464" fillOpacity={0.85} />
+                      <Scatter data={scatter} fill="#00C805" fillOpacity={0.85} />
                     </ScatterChart>
                   </ResponsiveContainer>
                 </div>

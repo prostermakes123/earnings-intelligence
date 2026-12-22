@@ -211,6 +211,7 @@ function Overview({ a, v }: { a: Account; v: number }) {
 }
 
 function EquityChart({ p }: { p: Perf }) {
+  const up = p.equity >= p.starting_balance;
   const rows = useMemo(() => {
     const map = new Map<string, Record<string, number | string>>();
     for (const e of p.equity_curve) map.set(e.date, { date: e.date, equity: e.equity });
@@ -218,7 +219,7 @@ function EquityChart({ p }: { p: Perf }) {
     return [...map.values()];
   }, [p]);
   if (rows.length < 2) return <Unavailable>The equity curve starts after the first full trading day. Equity now {money(p.equity)}.</Unavailable>;
-  return <LineChartSimple data={rows} yFormat={(x) => money(x, 0)} series={[{ key: "equity", name: "Paper account" },
+  return <LineChartSimple data={rows} yFormat={(x) => money(x, 0)} series={[{ key: "equity", name: "Paper account", color: up ? "#00C805" : "#FF5000" },
     ...p.benchmarks.filter((b) => b.curve?.length).map((b) => ({ key: b.symbol, name: b.label, dashed: true }))]} />;
 }
 
@@ -475,11 +476,11 @@ function Drawdown({ rows }: { rows: { ts: string; drawdown: number }[] }) {
     <div style={{ height: 260 }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey="ts" tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={50} />
-          <YAxis tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} width={56} tickFormatter={(x) => frac(Number(x), 1)} />
+          <CartesianGrid stroke="#1A1C1F" strokeDasharray="3 4" vertical={false} />
+          <XAxis dataKey="ts" tick={{ fill: "#9BA0A6", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={50} />
+          <YAxis tick={{ fill: "#9BA0A6", fontSize: 11 }} axisLine={false} tickLine={false} width={56} tickFormatter={(x) => frac(Number(x), 1)} />
           <Tooltip content={<ChartTooltip formatter={(x: number) => frac(Number(x), 2)} />} />
-          <Area dataKey="dd" name="Drawdown" stroke="#E5484D" fill="#E5484D" fillOpacity={0.15} isAnimationActive={false} />
+          <Area dataKey="dd" name="Drawdown" stroke="#FF5000" fill="#FF5000" fillOpacity={0.15} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>

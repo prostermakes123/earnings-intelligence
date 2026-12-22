@@ -238,9 +238,9 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
 
 // ---------------------------------------------------------------- charts
 
-// Series colours avoid green and red, which are reserved for gains and losses.
-export const PALETTE = ["#C8A464", "#8FAFD6", "#E0954A", "#A493D6", "#6FBFA8", "#D58BB0", "#A19E96", "#E2C68C"];
-const axis = { fill: "#A19E96", fontSize: 11.5, fontFamily: "IBM Plex Sans, sans-serif" };
+// First series is the house green; the rest stay clear of the loss colour.
+export const PALETTE = ["#00C805", "#8FAFD6", "#F5B700", "#A493D6", "#6FBFA8", "#D58BB0", "#9BA0A6", "#5BE35E"];
+const axis = { fill: "#9BA0A6", fontSize: 11.5, fontFamily: "IBM Plex Sans, sans-serif" };
 
 export function LineChartSimple({ data, xKey = "date", series, height = 260, yFormat = (v: number) => String(v), zero = false, legend = true }: {
   data: Record<string, unknown>[]; xKey?: string; series: { key: string; name: string; color?: string; dashed?: boolean }[];
@@ -251,12 +251,12 @@ export function LineChartSimple({ data, xKey = "date", series, height = 260, yFo
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="#1A1C1F" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} minTickGap={40} />
           <YAxis tick={axis} axisLine={false} tickLine={false} width={64} domain={["auto", "auto"]} tickFormatter={(v) => yFormat(Number(v))} />
           <Tooltip content={<ChartTooltip formatter={(v: number) => yFormat(Number(v))} />} />
-          {zero && <ReferenceLine y={0} stroke="#45484F" strokeDasharray="2 3" />}
-          {legend && series.length > 1 && <Legend wrapperStyle={{ fontSize: 11, color: "#A19E96" }} />}
+          {zero && <ReferenceLine y={0} stroke="#3A3E43" strokeDasharray="2 3" />}
+          {legend && series.length > 1 && <Legend wrapperStyle={{ fontSize: 11, color: "#9BA0A6" }} />}
           {series.map((s, i) => (
             <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color ?? PALETTE[i % PALETTE.length]} dot={false} strokeWidth={1.7}
               strokeDasharray={s.dashed ? "4 4" : undefined} isAnimationActive={false} connectNulls />
@@ -267,7 +267,7 @@ export function LineChartSimple({ data, xKey = "date", series, height = 260, yFo
   );
 }
 
-export function Bar({ value, max, color = "#C8A464" }: { value: number; max: number; color?: string }) {
+export function Bar({ value, max, color = "#00C805" }: { value: number; max: number; color?: string }) {
   const width = max > 0 ? Math.max(0, Math.min(100, (Math.abs(value) / max) * 100)) : 0;
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
