@@ -9,18 +9,14 @@ import {
   BotMessageSquare,
   Calculator,
   CalendarClock,
-  ChevronsUpDown,
   FileText,
   FlaskConical,
-  History,
   Globe2,
   Landmark,
   LayoutDashboard,
-  LineChart,
   ListChecks,
   Menu,
   Newspaper,
-  ScrollText,
   Search,
   Settings as SettingsIcon,
   SlidersHorizontal,
@@ -32,42 +28,35 @@ import type { CompanyRow } from "../lib/types";
 import { cn } from "../lib/format";
 
 const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean }[] }[] = [
-  { label: "Workspace", items: [{ to: "/", label: "Overview", icon: LayoutDashboard, end: true }] },
+  { label: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard, end: true }] },
   {
     label: "Markets",
     items: [
-      { to: "/markets", label: "Market Overview", icon: Globe2 },
-      { to: "/screener", label: "Stock Screener", icon: SlidersHorizontal },
+      { to: "/markets", label: "Markets", icon: Globe2 },
+      { to: "/screener", label: "Screener", icon: SlidersHorizontal },
       { to: "/watchlists", label: "Watchlists", icon: ListChecks },
-      { to: "/earnings", label: "Earnings Intelligence", icon: CalendarClock },
-      { to: "/news", label: "Financial News", icon: Newspaper },
-      { to: "/macro", label: "Macroeconomic Intelligence", icon: Landmark },
+      { to: "/earnings", label: "Earnings", icon: CalendarClock },
+      { to: "/news", label: "News", icon: Newspaper },
+      { to: "/macro", label: "Economy", icon: Landmark },
     ],
   },
   {
     label: "Research",
     items: [
-      { to: "/assistant", label: "AI Research Assistant", icon: Bot },
-      { to: "/sec", label: "SEC Filings", icon: FileText },
-      { to: "/quant", label: "Quantitative Research Lab", icon: FlaskConical },
-      { to: "/valuation", label: "Valuation Models", icon: Calculator },
+      { to: "/assistant", label: "Research assistant", icon: Bot },
+      { to: "/sec", label: "SEC filings", icon: FileText },
+      { to: "/quant", label: "Quant lab", icon: FlaskConical },
+      { to: "/valuation", label: "Valuation", icon: Calculator },
     ],
   },
+  // One entry: history, performance and the activity log are tabs on the paper trading page.
+  { label: "Simulated trading", items: [{ to: "/paper", label: "Paper trading agent", icon: BotMessageSquare }] },
   {
-    label: "Autonomous Trading",
-    items: [
-      { to: "/paper", label: "AI Paper Trading Agent", icon: BotMessageSquare, end: true },
-      { to: "/paper/history", label: "Trade History", icon: History },
-      { to: "/paper/performance", label: "Strategy Performance", icon: LineChart },
-      { to: "/paper/activity", label: "Agent Activity Log", icon: ScrollText },
-    ],
-  },
-  {
-    label: "System",
+    label: "Your setup",
     items: [
       { to: "/alerts", label: "Alerts", icon: BellRing },
-      { to: "/briefings", label: "Daily Briefings", icon: BookOpenText },
-      { to: "/historical", label: "Historical Data", icon: Archive },
+      { to: "/briefings", label: "Daily briefings", icon: BookOpenText },
+      { to: "/historical", label: "Earnings archive", icon: Archive },
       { to: "/settings", label: "Settings", icon: SettingsIcon },
     ],
   },
@@ -76,16 +65,10 @@ const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typ
 function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2.5">
-      <span className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-accent/30 bg-accent/10">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M3 16.5 8 11l4 3.2L21 5" stroke="#14B8A6" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M3 20h18" stroke="#23324A" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      </span>
-      <span className="leading-none">
-        <span className="block text-[13.5px] font-semibold tracking-tight text-ink">Finance Intelligence</span>
-        <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.22em] text-accent/80">Research terminal</span>
-      </span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <path d="M3 17 8.5 11l4 3.5L21 5" stroke="#C8A464" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span className="font-display text-[16px] font-semibold tracking-tight text-ink">Finance Intelligence</span>
     </Link>
   );
 }
@@ -162,17 +145,17 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          placeholder="Search ticker or company…"
+          placeholder="Search a ticker or company"
           aria-label="Search companies"
           className="h-9 w-full rounded-lg border border-line bg-surface/80 pr-14 text-[12.5px] text-ink placeholder:text-faint focus-ring transition-colors"
           style={{ paddingLeft: 34 }}
         />
-        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-line bg-white/[0.03] px-1.5 py-0.5 text-[10px] text-faint">
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-line bg-white/[0.03] px-1.5 py-0.5 text-[12px] text-faint">
           /
         </kbd>
       </form>
       {open && query.trim() && (
-        <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-lg border border-line bg-[#0F1A2B] shadow-2xl">
+        <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-lg border border-line bg-[#292B30] shadow-2xl">
           {loading && <div className="px-3 py-3 text-[12px] text-muted">Searching…</div>}
           {!loading && results.length === 0 && (
             <div className="px-3 py-3 text-[12px] text-muted">No tracked company matches “{query.trim()}”.</div>
@@ -189,12 +172,12 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
               className="flex w-full items-center justify-between gap-3 border-b border-line-soft px-3 py-2 text-left last:border-0 hover:bg-white/[0.04]"
             >
               <span className="flex items-center gap-2.5">
-                <span className="num rounded bg-white/[0.05] px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                <span className="num rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] font-semibold text-ink">
                   {row.ticker}
                 </span>
                 <span className="truncate text-[12px] text-muted">{row.company}</span>
               </span>
-              <span className={cn("num text-[11.5px]", row.score === null ? "text-faint" : row.score > 0 ? "text-pos" : row.score < 0 ? "text-neg" : "text-neu")}>
+              <span className={cn("num text-[12px]", row.score === null ? "text-faint" : row.score > 0 ? "text-pos" : row.score < 0 ? "text-neg" : "text-neu")}>
                 {row.score === null ? "—" : `${row.score > 0 ? "+" : ""}${row.score.toFixed(2)}`}
               </span>
             </button>
@@ -211,12 +194,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex h-14 items-center justify-between px-4">
         <Logo />
       </div>
-      <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
+      <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-2">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="px-2.5 pb-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-faint">
-              {group.label}
-            </div>
+            {group.label && <div className="px-2.5 pb-1 text-[12px] font-medium text-faint">{group.label}</div>}
             <div className="space-y-0.5">
               {group.items.map((item) => (
                 <NavLink
@@ -226,10 +207,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      "group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-medium transition-colors",
+                      "group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] transition-colors",
                       isActive
-                        ? "bg-accent/[0.09] text-ink shadow-[inset_2px_0_0_0_#14B8A6]"
-                        : "text-muted hover:bg-white/[0.035] hover:text-ink",
+                        ? "bg-raised font-medium text-ink shadow-[inset_2px_0_0_0_#C8A464]"
+                        : "text-muted hover:bg-white/[0.04] hover:text-ink",
                     )
                   }
                 >
@@ -245,22 +226,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-line-soft p-3">
-        <div className="rounded-lg border border-line bg-base/50 p-2.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-faint">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            Research mode
-          </div>
-          <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted">
-            AI analysis summarizes post-earnings reporting. Verify source articles before drawing conclusions.
-          </p>
-        </div>
-        <div className="mt-2.5 flex items-center justify-between px-1 text-[10px] text-faint">
-          <span>ECI v1.0</span>
-          <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-muted">
-            API docs
-          </a>
-        </div>
+      <div className="flex items-center justify-between border-t border-line-soft px-5 py-3 text-[12px] text-faint">
+        <span>Not investment advice</span>
+        <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-muted">API docs</a>
       </div>
     </div>
   );
@@ -295,14 +263,14 @@ export function Layout() {
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] border-r border-line bg-surface/60 backdrop-blur lg:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[224px] border-r border-line-soft bg-surface lg:block">
         <SidebarContent />
       </aside>
 
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[250px] border-r border-line bg-[#0D1626] shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 w-[250px] border-r border-line bg-[#292B30] shadow-2xl">
             <button
               onClick={() => setDrawer(false)}
               className="absolute right-3 top-4 z-10 text-muted hover:text-ink"
@@ -315,8 +283,8 @@ export function Layout() {
         </div>
       )}
 
-      <div className="lg:pl-[232px]">
-        <header className="sticky top-0 z-30 border-b border-line bg-base/85 backdrop-blur-md">
+      <div className="lg:pl-[224px]">
+        <header className="sticky top-0 z-30 border-b border-line-soft bg-base/90 backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-[1560px] items-center gap-3 px-4 md:px-6">
             <button
               onClick={() => setDrawer(true)}
@@ -325,16 +293,8 @@ export function Layout() {
             >
               <Menu size={16} />
             </button>
-            <div className="hidden items-center gap-2 text-[11.5px] text-faint md:flex">
-              <span className="flex items-center gap-1.5 rounded-md border border-line bg-white/[0.02] px-2 py-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-pos" />
-                Live database
-              </span>
-              <ChevronsUpDown size={12} className="rotate-90" />
-              <span className="text-muted">Personal financial research terminal</span>
-            </div>
-            <div className="ml-auto flex flex-1 items-center justify-end gap-2">
-              <div className="hidden flex-1 justify-end sm:flex">
+            <div className="flex flex-1 items-center justify-end gap-2">
+              <div className="hidden flex-1 sm:flex">
                 <SearchBox />
               </div>
               <Link
@@ -344,7 +304,7 @@ export function Layout() {
               >
                 <Bell size={15} />
                 {unread > 0 && (
-                  <span className="num absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-base bg-neg px-1 text-[9.5px] font-semibold text-white">
+                  <span className="num absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-base bg-neg px-1 text-[12px] font-semibold text-white">
                     {unread > 99 ? "99+" : unread}
                   </span>
                 )}
@@ -363,12 +323,9 @@ export function Layout() {
         </main>
 
         <footer className="mx-auto max-w-[1560px] px-4 pb-8 pt-2 md:px-6">
-          <div className="flex flex-col gap-1 border-t border-line-soft pt-4 text-[10.5px] leading-relaxed text-faint md:flex-row md:items-center md:justify-between">
-            <span>
-              Finance Intelligence · personal research tooling, not investment advice.
-            </span>
-            <span>Article coverage is limited by publisher access and connected data-provider plans.</span>
-          </div>
+          <p className="border-t border-line-soft pt-4 text-[12px] leading-relaxed text-faint">
+            Personal research tooling, not investment advice. Article coverage depends on what publishers and the connected data plans allow.
+          </p>
         </footer>
       </div>
     </div>

@@ -1,16 +1,16 @@
 import clsx from "clsx";
 
 export const SERIES_COLORS = [
-  "#14B8A6",
-  "#5AA9FF",
-  "#E7C84B",
-  "#F43F5E",
-  "#B084FF",
-  "#4ED6D6",
-  "#F59E0B",
-  "#8FA6B2",
-  "#7DD3FC",
-  "#F472B6",
+  "#C8A464",
+  "#8FAFD6",
+  "#A9B1BE",
+  "#E5484D",
+  "#A493D6",
+  "#6FBFA8",
+  "#E0954A",
+  "#9A978F",
+  "#9CC3D9",
+  "#D58BB0",
 ];
 
 export function cn(...values: Parameters<typeof clsx>) {

@@ -54,16 +54,16 @@ export function Card({ title, subtitle, action, children, className, footer, bod
   return (
     <section className={cn("panel overflow-hidden", className)}>
       {(title || action) && (
-        <header className="flex items-start justify-between gap-3 border-b border-line-soft px-4 py-2.5">
+        <header className="flex items-start justify-between gap-3 px-4 pb-1 pt-3.5">
           <div className="min-w-0">
-            {title && <h2 className="text-[13px] font-semibold text-ink">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-[11px] text-faint">{subtitle}</p>}
+            {title && <h2 className="text-[14px] font-semibold text-ink">{title}</h2>}
+            {subtitle && <p className="mt-0.5 text-[12px] text-muted">{subtitle}</p>}
           </div>
           {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
         </header>
       )}
       <div className={cn("p-4", bodyClass)}>{children}</div>
-      {footer && <footer className="border-t border-line-soft px-4 py-2 text-[10.5px] leading-relaxed text-faint">{footer}</footer>}
+      {footer && <footer className="border-t border-line-soft px-4 py-2 text-[12px] leading-relaxed text-faint">{footer}</footer>}
     </section>
   );
 }
@@ -82,15 +82,15 @@ export function ErrorBox({ message }: { message: string | null | undefined }) {
 }
 
 export function Note({ children }: { children: ReactNode }) {
-  return <p className="text-[10.5px] leading-relaxed text-faint">{children}</p>;
+  return <p className="max-w-[80ch] text-[12px] leading-relaxed text-faint">{children}</p>;
 }
 
 export function Metric({ label, value, sub, valueClass }: { label: string; value: ReactNode; sub?: ReactNode; valueClass?: string }) {
   return (
     <div className="min-w-0">
       <div className="label truncate">{label}</div>
-      <div className={cn("num mt-1 text-[17px] font-semibold text-ink", valueClass)}>{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-muted">{sub}</div>}
+      <div className={cn("figure mt-0.5 text-[21px] leading-tight text-ink", valueClass)}>{value}</div>
+      {sub && <div className="mt-0.5 text-[12px] text-muted">{sub}</div>}
     </div>
   );
 }
@@ -179,10 +179,10 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
             </label>
           )}
           {toolbar}
-          <span className="ml-auto text-[11px] text-faint">{shown.length} rows</span>
+          <span className="ml-auto text-[12px] text-faint">{shown.length} rows</span>
           {storageKey && (
             <div className="relative">
-              <button type="button" onClick={() => setChooser((v) => !v)} className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] text-muted hover:text-ink">
+              <button type="button" onClick={() => setChooser((v) => !v)} className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[12px] text-muted hover:text-ink">
                 <Columns3 size={12} /> Columns
               </button>
               {chooser && (
@@ -201,9 +201,9 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
         </div>
       )}
       <div className="overflow-auto" style={maxHeight ? { maxHeight } : undefined}>
-        <table className="w-full text-left text-[12px]">
+        <table className="w-full text-left text-[13px]">
           <thead className="sticky top-0 z-10 bg-surface">
-            <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-muted">
+            <tr className="border-b border-line text-[12px] text-muted">
               {visible.map((c) => (
                 <th key={c.key} className={cn("whitespace-nowrap px-3 py-2 font-medium", c.align === "right" && "text-right")}>
                   <button type="button" className="inline-flex items-center gap-1 hover:text-ink"
@@ -238,8 +238,9 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
 
 // ---------------------------------------------------------------- charts
 
-export const PALETTE = ["#14B8A6", "#60A5FA", "#F59E0B", "#F43F5E", "#A78BFA", "#5EEAD4", "#94A3B8", "#F472B6"];
-const axis = { fill: "#94A3B8", fontSize: 11 };
+// Series colours avoid green and red, which are reserved for gains and losses.
+export const PALETTE = ["#C8A464", "#8FAFD6", "#E0954A", "#A493D6", "#6FBFA8", "#D58BB0", "#A19E96", "#E2C68C"];
+const axis = { fill: "#A19E96", fontSize: 11.5, fontFamily: "IBM Plex Sans, sans-serif" };
 
 export function LineChartSimple({ data, xKey = "date", series, height = 260, yFormat = (v: number) => String(v), zero = false, legend = true }: {
   data: Record<string, unknown>[]; xKey?: string; series: { key: string; name: string; color?: string; dashed?: boolean }[];
@@ -250,12 +251,12 @@ export function LineChartSimple({ data, xKey = "date", series, height = 260, yFo
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} minTickGap={40} />
           <YAxis tick={axis} axisLine={false} tickLine={false} width={64} domain={["auto", "auto"]} tickFormatter={(v) => yFormat(Number(v))} />
           <Tooltip content={<ChartTooltip formatter={(v: number) => yFormat(Number(v))} />} />
-          {zero && <ReferenceLine y={0} stroke="#334155" strokeDasharray="2 3" />}
-          {legend && series.length > 1 && <Legend wrapperStyle={{ fontSize: 11, color: "#94A3B8" }} />}
+          {zero && <ReferenceLine y={0} stroke="#45484F" strokeDasharray="2 3" />}
+          {legend && series.length > 1 && <Legend wrapperStyle={{ fontSize: 11, color: "#A19E96" }} />}
           {series.map((s, i) => (
             <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color ?? PALETTE[i % PALETTE.length]} dot={false} strokeWidth={1.7}
               strokeDasharray={s.dashed ? "4 4" : undefined} isAnimationActive={false} connectNulls />
@@ -266,7 +267,7 @@ export function LineChartSimple({ data, xKey = "date", series, height = 260, yFo
   );
 }
 
-export function Bar({ value, max, color = "#14B8A6" }: { value: number; max: number; color?: string }) {
+export function Bar({ value, max, color = "#C8A464" }: { value: number; max: number; color?: string }) {
   const width = max > 0 ? Math.max(0, Math.min(100, (Math.abs(value) / max) * 100)) : 0;
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
@@ -279,14 +280,14 @@ export function Bar({ value, max, color = "#14B8A6" }: { value: number; max: num
 
 export const KIND_LABEL: Record<string, { label: string; cls: string }> = {
   verified_data: { label: "Verified data", cls: "border-accent/40 text-accent" },
-  third_party_reporting: { label: "Third-party reporting", cls: "border-sky-400/40 text-sky-300" },
-  ai_interpretation: { label: "AI interpretation", cls: "border-amber-400/40 text-amber-300" },
-  hypothetical: { label: "Hypothetical", cls: "border-fuchsia-400/40 text-fuchsia-300" },
+  third_party_reporting: { label: "Third-party reporting", cls: "border-info/40 text-info" },
+  ai_interpretation: { label: "AI interpretation", cls: "border-warn/40 text-warn" },
+  hypothetical: { label: "Hypothetical", cls: "border-dashed border-line text-muted" },
 };
 
 export function KindBadge({ kind }: { kind: string }) {
   const k = KIND_LABEL[kind] ?? { label: kind, cls: "border-line text-muted" };
-  return <span className={cn("rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide", k.cls)}>{k.label}</span>;
+  return <span className={cn("rounded-sm border px-1.5 py-0.5 text-[12px] font-medium", k.cls)}>{k.label}</span>;
 }
 
 export interface ResearchSource { id: string; kind: string; title: string; url: string | null; provider: string; as_of: string | null }
@@ -308,16 +309,16 @@ export function ResearchAnswerView({ answer, onFollowUp }: { answer: ResearchAns
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
             <KindBadge kind={s.kind} />
             <span className="text-[12.5px] font-semibold text-ink">{s.heading}</span>
-            {s.source_ids.map((id) => <a key={id} href={`#src-${id}`} className="num text-[10.5px] text-accent hover:underline">[{id}]</a>)}
+            {s.source_ids.map((id) => <a key={id} href={`#src-${id}`} className="num text-[12px] text-accent hover:underline">[{id}]</a>)}
           </div>
           <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-ink/90">{s.content}</div>
-          {s.validation_note && <div className="mt-1 text-[10.5px] text-amber-300">{s.validation_note}</div>}
+          {s.validation_note && <div className="mt-1 text-[12px] text-warn">{s.validation_note}</div>}
         </div>
       ))}
       {answer.limitations.length > 0 && (
-        <div className="text-[11.5px] text-muted"><span className="font-medium text-ink">Limitations: </span>{answer.limitations.join(" ")}</div>
+        <div className="text-[12px] text-muted"><span className="font-medium text-ink">Limitations: </span>{answer.limitations.join(" ")}</div>
       )}
-      <details className="rounded-md border border-line-soft p-2 text-[11.5px]" open>
+      <details className="rounded-md border border-line-soft p-2 text-[12px]" open>
         <summary className="cursor-pointer text-muted">Sources ({answer.sources.length})</summary>
         <ul className="mt-1.5 space-y-1">
           {answer.sources.map((s) => (
@@ -333,7 +334,7 @@ export function ResearchAnswerView({ answer, onFollowUp }: { answer: ResearchAns
       {onFollowUp && answer.follow_up_questions.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {answer.follow_up_questions.map((q) => (
-            <button key={q} type="button" onClick={() => onFollowUp(q)} className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted hover:border-accent/50 hover:text-ink">{q}</button>
+            <button key={q} type="button" onClick={() => onFollowUp(q)} className="rounded-full border border-line px-2.5 py-1 text-[12px] text-muted hover:border-accent/50 hover:text-ink">{q}</button>
           ))}
         </div>
       )}

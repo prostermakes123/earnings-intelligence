@@ -55,7 +55,7 @@ function TopicBar({ score }: { score: number }) {
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
       <div
         className="h-full rounded-full"
-        style={{ width: `${width}%`, background: score >= 0 ? "#22C55E" : "#F43F5E" }}
+        style={{ width: `${width}%`, background: score >= 0 ? "#3FB27F" : "#E5484D" }}
       />
     </div>
   );
@@ -200,7 +200,7 @@ export default function CompanyProfile() {
             </Button>
             <Link
               to={`/analyzer?ticker=${data.ticker}`}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#042F2E] hover:bg-accent/90"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#1E1708] hover:bg-accent/90"
             >
               <Plus size={14} />
               New transcript
@@ -220,24 +220,24 @@ export default function CompanyProfile() {
           <div>
             <div className="label">Average score</div>
             <div className={cn("num mt-1 text-[22px] font-semibold", scoreColor(stats.average_score))}>{fmtScore(stats.average_score)}</div>
-            <div className="mt-1 text-[10.5px] text-faint">Across all analyzed calls</div>
+            <div className="mt-1 text-[12px] text-faint">Across all analyzed calls</div>
           </div>
           <div>
             <div className="label">Drift slope</div>
             <div className={cn("num mt-1 text-[22px] font-semibold", scoreColor(stats.drift_slope))}>{fmtScore(stats.drift_slope, 3)}</div>
-            <div className="mt-1 text-[10.5px] text-faint">Per call, least squares</div>
+            <div className="mt-1 text-[12px] text-faint">Per call, least squares</div>
           </div>
           <div>
             <div className="label">Management</div>
             <div className={cn("num mt-1 text-[22px] font-semibold", scoreColor(latest?.management_score))}>{fmtScore(latest?.management_score)}</div>
-            <div className="mt-1 text-[10.5px] text-faint">Latest prepared remarks & answers</div>
+            <div className="mt-1 text-[12px] text-faint">Latest prepared remarks & answers</div>
           </div>
           <div>
             <div className="label">Confidence</div>
             <div className="num mt-1 text-[22px] font-semibold text-ink">
               {latest ? `${Math.round(latest.confidence * 100)}%` : "—"}
             </div>
-            <div className="mt-1 text-[10.5px] text-faint">Latest call, lexicon engine</div>
+            <div className="mt-1 text-[12px] text-faint">Latest call, lexicon engine</div>
           </div>
         </div>
       </div>
@@ -268,7 +268,7 @@ export default function CompanyProfile() {
                 <TrendChart
                   data={trendData}
                   series={[
-                    { key: "Score", name: "Overall", color: "#14B8A6" },
+                    { key: "Score", name: "Overall", color: "#C8A464" },
                     { key: "Management", name: "Management", color: SERIES_COLORS[1] },
                   ]}
                   height={240}
@@ -292,7 +292,7 @@ export default function CompanyProfile() {
                   </div>
                   <p className="text-[12px] leading-relaxed text-ink/90">{drift.message}</p>
                   {drift.evidence && (
-                    <blockquote className="rounded-lg border border-line bg-base/40 p-2.5 text-[11.5px] italic leading-relaxed text-muted">
+                    <blockquote className="rounded-lg border border-line bg-base/40 p-2.5 text-[12px] italic leading-relaxed text-muted">
                       <Quote size={11} className="mb-1 text-faint" />
                       {drift.evidence}
                     </blockquote>
@@ -303,7 +303,7 @@ export default function CompanyProfile() {
                     <KeyValue label="Largest single change" value={fmtScore(drift.largest_change)} />
                     <KeyValue label="Threshold met" value={drift.threshold_met ? "Yes" : "No"} />
                   </div>
-                  <Link to={`/results/${drift.latest_transcript_id}`} className="inline-flex items-center gap-1 text-[11.5px] font-medium text-accent hover:underline">
+                  <Link to={`/results/${drift.latest_transcript_id}`} className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline">
                     Open latest evidence <ArrowUpRight size={12} />
                   </Link>
                 </div>
@@ -323,9 +323,9 @@ export default function CompanyProfile() {
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <span className="text-[12px] text-ink">{topic.topic}</span>
                       <span className="flex items-center gap-2">
-                        <span className="text-[10px] text-faint">{topic.calls} calls</span>
+                        <span className="text-[12px] text-faint">{topic.calls} calls</span>
                         <Delta value={topic.delta} />
-                        <span className={cn("num w-11 text-right text-[11.5px] font-medium", scoreColor(topic.average_score))}>
+                        <span className={cn("num w-11 text-right text-[12px] font-medium", scoreColor(topic.average_score))}>
                           {fmtScore(topic.average_score)}
                         </span>
                       </span>
@@ -343,7 +343,7 @@ export default function CompanyProfile() {
                   <div className="px-3 pb-2 pt-4">
                     <PriceChart prices={prices} height={226} />
                   </div>
-                  <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+                  <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[12px] text-faint">
                     <span>{prices.length} sessions</span>
                     <span>
                       {prices[0]?.date} → {prices[prices.length - 1]?.date}
@@ -368,7 +368,7 @@ export default function CompanyProfile() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left">
                 <thead className="border-b border-line bg-base/30">
-                  <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                  <tr className="text-[12px] text-muted">
                     <th className="px-4 py-2.5 font-medium">Period</th>
                     <th className="px-4 py-2.5 font-medium">Earnings date</th>
                     <th className="px-4 py-2.5 text-right font-medium">Score</th>
@@ -394,7 +394,7 @@ export default function CompanyProfile() {
                         {row.source_type === "demo_fixture" ? <Badge tone="neutral">DEMO</Badge> : <Badge tone="muted">{row.source_type}</Badge>}
                       </td>
                       <td className="px-4 py-2.5 text-right">
-                        <Link to={`/results/${row.transcript_id}`} className="inline-flex items-center gap-1 text-[11.5px] font-medium text-accent hover:underline">
+                        <Link to={`/results/${row.transcript_id}`} className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline">
                           Open <ArrowUpRight size={12} />
                         </Link>
                       </td>
@@ -458,7 +458,7 @@ export default function CompanyProfile() {
                 <div className="border-b border-line-soft p-4 lg:border-b-0 lg:border-r">
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-[11px] text-muted">
+                      <div className="text-[12px] text-muted">
                         {compare.left.period} → {compare.right.period}
                       </div>
                       <div className="mt-1 flex items-baseline gap-2">
@@ -476,12 +476,12 @@ export default function CompanyProfile() {
                     <KeyValue label="Earlier management" value={fmtScore(compare.left.management_score)} />
                     <KeyValue label="Later management" value={fmtScore(compare.right.management_score)} />
                   </div>
-                  <p className="mt-3 text-[11.5px] leading-relaxed text-muted">{compare.right.outlook.narrative}</p>
+                  <p className="mt-3 text-[12px] leading-relaxed text-muted">{compare.right.outlook.narrative}</p>
                   <div className="mt-3 flex gap-2">
-                    <Link to={`/results/${compare.left.transcript_id}`} className="text-[11px] text-accent hover:underline">
+                    <Link to={`/results/${compare.left.transcript_id}`} className="text-[12px] text-accent hover:underline">
                       Earlier analysis
                     </Link>
-                    <Link to={`/results/${compare.right.transcript_id}`} className="text-[11px] text-accent hover:underline">
+                    <Link to={`/results/${compare.right.transcript_id}`} className="text-[12px] text-accent hover:underline">
                       Later analysis
                     </Link>
                   </div>
@@ -489,7 +489,7 @@ export default function CompanyProfile() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[420px] text-left">
                     <thead className="border-b border-line bg-base/30">
-                      <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                      <tr className="text-[12px] text-muted">
                         <th className="px-4 py-2 font-medium">Topic</th>
                         <th className="px-3 py-2 text-right font-medium">Earlier</th>
                         <th className="px-3 py-2 text-right font-medium">Later</th>
@@ -501,12 +501,12 @@ export default function CompanyProfile() {
                       {compare.topic_changes.map((row) => (
                         <tr key={row.topic} className="border-b border-line-soft last:border-0">
                           <td className="px-4 py-2 text-[12px] text-ink">{row.topic}</td>
-                          <td className={cn("num px-3 py-2 text-right text-[11.5px]", scoreColor(row.left_score))}>{fmtScore(row.left_score)}</td>
-                          <td className={cn("num px-3 py-2 text-right text-[11.5px]", scoreColor(row.right_score))}>{fmtScore(row.right_score)}</td>
+                          <td className={cn("num px-3 py-2 text-right text-[12px]", scoreColor(row.left_score))}>{fmtScore(row.left_score)}</td>
+                          <td className={cn("num px-3 py-2 text-right text-[12px]", scoreColor(row.right_score))}>{fmtScore(row.right_score)}</td>
                           <td className="px-3 py-2 text-right">
                             <Delta value={row.delta} />
                           </td>
-                          <td className="px-4 py-2 text-[11px] text-muted">{row.note}</td>
+                          <td className="px-4 py-2 text-[12px] text-muted">{row.note}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -525,10 +525,10 @@ export default function CompanyProfile() {
                     <Link key={finding.ordinal} to={`/results/${latest.transcript_id}`} className="block px-4 py-3 hover:bg-white/[0.025]">
                       <div className="flex items-center justify-between gap-2">
                         <Badge tone="positive">{finding.topic}</Badge>
-                        <span className="num text-[11px] text-pos">{fmtScore(finding.sentiment_score)}</span>
+                        <span className="num text-[12px] text-pos">{fmtScore(finding.sentiment_score)}</span>
                       </div>
                       <p className="mt-1.5 text-[12px] text-ink">{finding.description}</p>
-                      <p className="mt-1 line-clamp-2 text-[11px] italic leading-relaxed text-muted">“{finding.evidence}”</p>
+                      <p className="mt-1 line-clamp-2 text-[12px] italic leading-relaxed text-muted">“{finding.evidence}”</p>
                     </Link>
                   ))}
                   {positiveFindings.length === 0 && <EmptyState title="No positive highlights" message="No segment cleared the positive evidence threshold." />}
@@ -541,10 +541,10 @@ export default function CompanyProfile() {
                     <Link key={finding.ordinal} to={`/results/${latest.transcript_id}`} className="block px-4 py-3 hover:bg-white/[0.025]">
                       <div className="flex items-center justify-between gap-2">
                         <Badge tone="negative">{finding.topic}</Badge>
-                        <span className="num text-[11px] text-neg">{fmtScore(finding.sentiment_score)}</span>
+                        <span className="num text-[12px] text-neg">{fmtScore(finding.sentiment_score)}</span>
                       </div>
                       <p className="mt-1.5 text-[12px] text-ink">{finding.description}</p>
-                      <p className="mt-1 line-clamp-2 text-[11px] italic leading-relaxed text-muted">“{finding.evidence}”</p>
+                      <p className="mt-1 line-clamp-2 text-[12px] italic leading-relaxed text-muted">“{finding.evidence}”</p>
                     </Link>
                   ))}
                   {negativeFindings.length === 0 && <EmptyState title="No negative highlights" message="No segment cleared the negative evidence threshold." />}

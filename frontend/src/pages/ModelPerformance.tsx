@@ -33,9 +33,9 @@ function ConfusionMatrix({ experiment }: { experiment: Experiment }) {
       <table className="w-full min-w-[340px] border-separate border-spacing-1">
         <thead>
           <tr>
-            <th className="w-20 text-left text-[9.5px] uppercase tracking-wider text-faint">actual ↓</th>
+            <th className="w-20 text-left text-[12px] text-faint">actual ↓</th>
             {LABELS.map((label) => (
-              <th key={label} className="px-1 pb-1 text-center text-[9.5px] uppercase tracking-wider text-muted">
+              <th key={label} className="px-1 pb-1 text-center text-[12px] text-muted">
                 {label}
               </th>
             ))}
@@ -44,7 +44,7 @@ function ConfusionMatrix({ experiment }: { experiment: Experiment }) {
         <tbody>
           {LABELS.map((actual) => (
             <tr key={actual}>
-              <td className="pr-2 text-right text-[10.5px] capitalize text-muted">{actual}</td>
+              <td className="pr-2 text-right text-[12px] capitalize text-muted">{actual}</td>
               {LABELS.map((predicted) => {
                 const value = confusion[actual]?.[predicted] ?? 0;
                 const diagonal = actual === predicted;
@@ -74,7 +74,7 @@ function ConfusionMatrix({ experiment }: { experiment: Experiment }) {
           ))}
         </tbody>
       </table>
-      <div className="mt-1 flex items-center justify-between text-[9.5px] text-faint">
+      <div className="mt-1 flex items-center justify-between text-[12px] text-faint">
         <span>Rows: labeled actual · columns: model prediction</span>
         <span>Diagonal = correct</span>
       </div>
@@ -216,7 +216,7 @@ export default function ModelPerformance() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[420px] text-left">
                   <thead className="border-b border-line bg-base/30">
-                    <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                    <tr className="text-[12px] text-muted">
                       <th className="px-4 py-2.5 font-medium">Class</th>
                       <th className="px-3 py-2.5 text-right font-medium">Precision</th>
                       <th className="px-3 py-2.5 text-right font-medium">Recall</th>
@@ -230,19 +230,19 @@ export default function ModelPerformance() {
                       return (
                         <tr key={label} className="border-b border-line-soft last:border-0">
                           <td className="px-4 py-2.5 text-[12px] capitalize text-ink">{label}</td>
-                          <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">{pct(row?.precision)}</td>
-                          <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">{pct(row?.recall)}</td>
-                          <td className="num px-3 py-2.5 text-right text-[11.5px] text-ink">{pct(row?.f1)}</td>
-                          <td className="num px-4 py-2.5 text-right text-[11.5px] text-muted">{row?.support ?? "—"}</td>
+                          <td className="num px-3 py-2.5 text-right text-[12px] text-muted">{pct(row?.precision)}</td>
+                          <td className="num px-3 py-2.5 text-right text-[12px] text-muted">{pct(row?.recall)}</td>
+                          <td className="num px-3 py-2.5 text-right text-[12px] text-ink">{pct(row?.f1)}</td>
+                          <td className="num px-4 py-2.5 text-right text-[12px] text-muted">{row?.support ?? "—"}</td>
                         </tr>
                       );
                     })}
                     <tr className="border-t border-line bg-base/20">
-                      <td className="px-4 py-2.5 text-[11.5px] text-muted">Macro average</td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-ink">{pct(selected.precision)}</td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-ink">{pct(selected.recall)}</td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-ink">{pct(selected.macro_f1)}</td>
-                      <td className="num px-4 py-2.5 text-right text-[11.5px] text-muted">{selected.sample_size}</td>
+                      <td className="px-4 py-2.5 text-[12px] text-muted">Macro average</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-ink">{pct(selected.precision)}</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-ink">{pct(selected.recall)}</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-ink">{pct(selected.macro_f1)}</td>
+                      <td className="num px-4 py-2.5 text-right text-[12px] text-muted">{selected.sample_size}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -285,7 +285,7 @@ export default function ModelPerformance() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left">
                 <thead className="border-b border-line bg-base/30">
-                  <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                  <tr className="text-[12px] text-muted">
                     <th className="px-4 py-2.5 font-medium">Metric</th>
                     {comparisonModels.map((item) => (
                       <th key={item.name} className="px-3 py-2.5 text-right font-medium">
@@ -306,9 +306,9 @@ export default function ModelPerformance() {
                     ["Sample size", (row: Experiment) => String(row.sample_size)],
                   ].map(([label, formatter]) => (
                     <tr key={label as string} className="border-b border-line-soft last:border-0">
-                      <td className="px-4 py-2.5 text-[11.5px] text-muted">{label as string}</td>
+                      <td className="px-4 py-2.5 text-[12px] text-muted">{label as string}</td>
                       {comparisonModels.map((item) => (
-                        <td key={item.name} className="num px-3 py-2.5 text-right text-[11.5px] text-ink">
+                        <td key={item.name} className="num px-3 py-2.5 text-right text-[12px] text-ink">
                           {item.experiment ? (formatter as (row: Experiment) => string)(item.experiment) : item.available ? "not evaluated" : "not installed"}
                         </td>
                       ))}
@@ -317,7 +317,7 @@ export default function ModelPerformance() {
                 </tbody>
               </table>
             </div>
-            <div className="border-t border-line-soft px-4 py-2.5 text-[10.5px] leading-relaxed text-faint">
+            <div className="border-t border-line-soft px-4 py-2.5 text-[12px] leading-relaxed text-faint">
               FinBERT appears only after <code className="text-muted">pip install transformers torch</code> and a
               successful evaluation. No transformer metrics are pre-populated.
             </div>
@@ -337,13 +337,13 @@ export default function ModelPerformance() {
                     )}
                   >
                     <div>
-                      <div className="text-[11.5px] text-ink">
+                      <div className="text-[12px] text-ink">
                         #{run.id} · {run.model_name}
                       </div>
-                      <div className="text-[10px] text-faint">{fmtDateTime(run.created_at)} · n={run.sample_size}</div>
+                      <div className="text-[12px] text-faint">{fmtDateTime(run.created_at)} · n={run.sample_size}</div>
                     </div>
                     <span className="flex items-center gap-2">
-                      <span className="num text-[11.5px] text-muted">{pct(run.accuracy)}</span>
+                      <span className="num text-[12px] text-muted">{pct(run.accuracy)}</span>
                       <Badge tone={selected.id === run.id ? "accent" : "muted"}>{selected.id === run.id ? "viewing" : "inspect"}</Badge>
                     </span>
                   </button>
@@ -360,9 +360,9 @@ export default function ModelPerformance() {
                     <div className="flex items-center gap-2">
                       <Badge tone="muted">expected {row.expected}</Badge>
                       <Badge tone="negative">predicted {row.predicted}</Badge>
-                      <span className="num ml-auto text-[10.5px] text-faint">score {row.score.toFixed(2)}</span>
+                      <span className="num ml-auto text-[12px] text-faint">score {row.score.toFixed(2)}</span>
                     </div>
-                    <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-muted">{row.text}</p>
+                    <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-muted">{row.text}</p>
                   </div>
                 ))}
                 {(!selected.report?.errors || selected.report.errors.length === 0) && (
@@ -375,7 +375,7 @@ export default function ModelPerformance() {
           <div className="panel border-neu/20 bg-neu/[0.03] p-4">
             <div className="flex items-start gap-2.5">
               <Info size={15} className="mt-0.5 shrink-0 text-neu" />
-              <div className="text-[11.5px] leading-relaxed text-muted">
+              <div className="text-[12px] leading-relaxed text-muted">
                 <span className="font-medium text-neu">About these metrics.</span> The evaluation set is{" "}
                 {performance.data?.dataset.size ?? "a small number of"} manually reviewed finance sentences. It is
                 deliberately small and not a production benchmark. Lexicon and transformer models are evaluated on the
@@ -397,7 +397,7 @@ export default function ModelPerformance() {
                   <span className="text-[12px] text-ink">{engine.name}</span>
                   <Badge tone="muted">{engine.kind}</Badge>
                 </div>
-                <div className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{engine.description}</div>
+                <div className="mt-0.5 text-[12px] leading-relaxed text-muted">{engine.description}</div>
               </div>
               <Badge tone={engine.available ? "positive" : "muted"} dot>
                 {engine.available ? "available" : "not installed"}

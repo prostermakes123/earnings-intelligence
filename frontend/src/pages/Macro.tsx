@@ -34,10 +34,10 @@ export default function Macro() {
       <Card title="Indicators" subtitle="Click a row to chart its history. Dates are the observation period; FRED publishes them later." bodyClass="p-0">
         {!snap.data ? <div className="skeleton m-4 h-64 rounded" /> : (
           <div className="overflow-x-auto"><table className="w-full text-[12px]">
-            <thead className="text-[10px] uppercase tracking-wider text-muted"><tr>{["Indicator", "Latest", "Period", "Previous", "1 year ago", "5 years ago", "Source"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr></thead>
+            <thead className="text-[12px] text-muted"><tr>{["Indicator", "Latest", "Period", "Previous", "1 year ago", "5 years ago", "Source"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr></thead>
             <tbody>{snap.data.indicators.map((i) => (
               <tr key={i.series_id} onClick={() => setSelected(i.series_id)} className={cn("cursor-pointer border-t border-line-soft row-hover", i.series_id === selected && "bg-accent/[0.06]")}>
-                <td className="px-3 py-1.5 text-ink">{i.label} <span className="text-[10.5px] text-faint">{i.unit}</span></td>
+                <td className="px-3 py-1.5 text-ink">{i.label} <span className="text-[12px] text-faint">{i.unit}</span></td>
                 <td className="num px-3 py-1.5 text-right font-semibold text-ink">{unit(i, i.value)}</td>
                 <td className="num px-3 py-1.5 text-right text-muted">{i.date}</td>
                 <td className="num px-3 py-1.5 text-right text-muted">{unit(i, i.previous_value)}</td>
@@ -63,7 +63,7 @@ export default function Macro() {
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (question.trim()) submit(question); }}>
             <Textarea rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about inflation, rates, the yield curve…" aria-label="Macro question" />
             <div className="flex flex-wrap items-center gap-1.5">
-              {EXAMPLES.map((x) => <button key={x} type="button" onClick={() => submit(x)} className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted hover:text-ink">{x}</button>)}
+              {EXAMPLES.map((x) => <button key={x} type="button" onClick={() => submit(x)} className="rounded-full border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink">{x}</button>)}
               <Button variant="primary" size="sm" type="submit" className="ml-auto" loading={ask.busy}><Send size={12} /> Ask</Button>
             </div>
           </form>

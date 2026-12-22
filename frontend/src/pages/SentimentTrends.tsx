@@ -103,20 +103,20 @@ function TranscriptTimelinePanel() {
         <ErrorState message={trend.error} onRetry={trend.refetch} />
       ) : trend.data ? (
         <>
-          <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-4 py-2.5 text-[11.5px] text-muted">
+          <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-4 py-2.5 text-[12px] text-muted">
             <span className="num rounded border border-line bg-white/[0.04] px-1.5 py-0.5 font-semibold text-ink">{trend.data.ticker}</span>
             <span>{trend.data.period}</span>
             <span className="text-faint">·</span>
             <span>{trend.data.timeline.length} segments</span>
             {transcript?.is_demo && <Badge tone="neutral">DEMO</Badge>}
-            <Link to={`/results/${selected}`} className="ml-auto inline-flex items-center gap-1 text-[11.5px] text-accent hover:underline">
+            <Link to={`/results/${selected}`} className="ml-auto inline-flex items-center gap-1 text-[12px] text-accent hover:underline">
               Full analysis <ArrowUpRight size={12} />
             </Link>
           </div>
           <div className="px-3 pb-2 pt-4">
             <TrendChart
               data={chartData}
-              series={[{ key: "Score", name: "Segment score", color: "#14B8A6" }]}
+              series={[{ key: "Score", name: "Segment score", color: "#C8A464" }]}
               height={220}
               formatter={(value: number) => fmtScore(value)}
             />
@@ -124,10 +124,10 @@ function TranscriptTimelinePanel() {
           <div className="grid gap-x-6 gap-y-1.5 border-t border-line-soft px-4 py-3 sm:grid-cols-2 xl:grid-cols-3">
             {sectionAverages.map((row) => (
               <div key={row.section} className="flex items-center justify-between gap-3 border-b border-line-soft py-1.5 last:border-0">
-                <span className="text-[11.5px] text-muted">{row.section}</span>
+                <span className="text-[12px] text-muted">{row.section}</span>
                 <span className="flex items-center gap-2">
-                  <span className="text-[10px] text-faint">{row.count} seg</span>
-                  <span className={cn("num text-[11.5px] font-medium", scoreColor(row.score))}>{fmtScore(row.score)}</span>
+                  <span className="text-[12px] text-faint">{row.count} seg</span>
+                  <span className={cn("num text-[12px] font-medium", scoreColor(row.score))}>{fmtScore(row.score)}</span>
                 </span>
               </div>
             ))}
@@ -204,7 +204,7 @@ export default function SentimentTrends() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left">
                   <thead className="border-b border-line bg-base/30">
-                    <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                    <tr className="text-[12px] text-muted">
                       <th className="px-4 py-2.5 font-medium">Company</th>
                       <th className="px-3 py-2.5 text-right font-medium">Score</th>
                       <th className="px-3 py-2.5 font-medium">Direction</th>
@@ -222,7 +222,7 @@ export default function SentimentTrends() {
                           <tr key={row.ticker} className="border-b border-line-soft last:border-0 hover:bg-white/[0.025]">
                             <td className="px-4 py-2.5">
                               <Link to={`/companies/${row.ticker}`} className="flex items-center gap-2">
-                                <span className="num rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink">
+                                <span className="num rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[12px] font-semibold text-ink">
                                   {row.ticker}
                                 </span>
                                 <span className="truncate text-[12px] text-muted">{row.company}</span>
@@ -233,9 +233,9 @@ export default function SentimentTrends() {
                               <DirectionBadge label={row.label} />
                             </td>
                             <td className="px-3 py-2.5 text-right">
-                              <span className={cn("num text-[11.5px]", scoreColor(row.delta))}>{fmtScore(row.delta)}</span>
+                              <span className={cn("num text-[12px]", scoreColor(row.delta))}>{fmtScore(row.delta)}</span>
                             </td>
-                            <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">
+                            <td className="num px-3 py-2.5 text-right text-[12px] text-muted">
                               {row.confidence === null ? "—" : `${Math.round(row.confidence * 100)}%`}
                             </td>
                             <td className="px-4 py-2.5">
@@ -244,7 +244,7 @@ export default function SentimentTrends() {
                                   {driftRow.direction}
                                 </Badge>
                               ) : (
-                                <span className="text-[11px] text-faint">insufficient data</span>
+                                <span className="text-[12px] text-faint">insufficient data</span>
                               )}
                             </td>
                           </tr>
@@ -271,24 +271,24 @@ export default function SentimentTrends() {
                 <div className="space-y-2.5 px-4 py-3.5">
                   {(topics.data?.topics ?? []).slice(0, 10).map((topic) => (
                     <div key={topic.topic}>
-                      <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px]">
+                      <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
                         <span className="text-ink">{topic.topic}</span>
                         <span className="flex items-center gap-2">
-                          <span className="text-[10px] text-faint">{topic.companies} cos</span>
+                          <span className="text-[12px] text-faint">{topic.companies} cos</span>
                           <span className={cn("num font-medium", scoreColor(topic.score))}>{fmtScore(topic.score)}</span>
                         </span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
                         <div
                           className="h-full rounded-full"
-                          style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#22C55E" : "#F43F5E" }}
+                          style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#3FB27F" : "#E5484D" }}
                         />
                       </div>
                     </div>
                   ))}
                 </div>
               )}
-              <div className="border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+              <div className="border-t border-line-soft px-4 py-2 text-[12px] text-faint">
                 Attention = segments mentioning the topic. Score = weighted tone of those segments.
               </div>
             </div>

@@ -40,7 +40,7 @@ function Detail({ ticker }: { ticker: string }) {
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <Card title={`${ticker} performance`} subtitle={first && last ? `Total return over ${range} (adjusted): ${((last / first - 1) * 100).toFixed(1)}%` : "Adjusted closes"}
-        action={<div className="flex gap-1">{["1mo", "6mo", "1y", "5y"].map((r) => <button key={r} type="button" onClick={() => setRange(r)} className={cn("rounded border px-1.5 text-[10.5px]", r === range ? "border-accent text-ink" : "border-line text-muted")}>{r}</button>)}</div>}>
+        action={<div className="flex gap-1">{["1mo", "6mo", "1y", "5y"].map((r) => <button key={r} type="button" onClick={() => setRange(r)} className={cn("rounded border px-1.5 text-[12px]", r === range ? "border-accent text-ink" : "border-line text-muted")}>{r}</button>)}</div>}>
         {chart.error ? <ErrorBox message={chart.error} /> : <LineChartSimple data={chart.data?.prices ?? []} series={[{ key: "adj_close", name: ticker }]} height={220} yFormat={(v) => num(v, 2)} />}
       </Card>
       <Card title={`${ticker} news`} subtitle="Last 7 days · publication times">

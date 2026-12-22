@@ -59,7 +59,7 @@ export default function Companies() {
         actions={
           <Link
             to="/analyzer"
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#042F2E] hover:bg-accent/90"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent/40 bg-accent px-4 text-[13px] font-semibold text-[#1E1708] hover:bg-accent/90"
           >
             <Plus size={14} />
             Add via transcript
@@ -150,7 +150,7 @@ export default function Companies() {
         <div className="panel overflow-hidden">
           <div className="border-b border-line-soft px-4 py-3">
             <h2 className="text-[13px] font-semibold text-ink">Industry coverage</h2>
-            <p className="mt-0.5 text-[11.5px] text-muted">Latest sentiment by industry group, equal weighted</p>
+            <p className="mt-0.5 text-[12px] text-muted">Latest sentiment by industry group, equal weighted</p>
           </div>
           <div className="grid gap-x-6 gap-y-1 px-4 py-3 sm:grid-cols-2 xl:grid-cols-3">
             {[...new Set(rows.map((row) => row.industry))].sort().map((name) => {
@@ -164,7 +164,7 @@ export default function Companies() {
                 >
                   <span className="text-[12px] text-muted">{name}</span>
                   <span className="flex items-center gap-3">
-                    <span className="text-[10.5px] text-faint">{group.length} rated</span>
+                    <span className="text-[12px] text-faint">{group.length} rated</span>
                     <span className={cn("num text-[12px] font-semibold", scoreColor(score))}>{fmtScore(score)}</span>
                   </span>
                 </button>

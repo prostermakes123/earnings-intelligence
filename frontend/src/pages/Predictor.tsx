@@ -82,15 +82,15 @@ function EquityChart({ result }: { result: PredictorResult }) {
     [result],
   );
   const fmt = (value: any) => (Array.isArray(value) ? `${value[0].toFixed(2)}× – ${value[1].toFixed(2)}×` : `${Number(value).toFixed(3)}×`);
-  const axis = { fill: "#94A3B8", fontSize: 11, fontFamily: "Inter, sans-serif" };
+  const axis = { fill: "#A19E96", fontSize: 11, fontFamily: "IBM Plex Sans, sans-serif" };
   return (
     <div style={{ height: 320 }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-          <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey="label" tick={axis} axisLine={false} tickLine={false} minTickGap={48} />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={["auto", "auto"]} width={54} tickFormatter={(v) => `${Number(v).toFixed(1)}×`} />
-          <Tooltip content={<ChartTooltip formatter={fmt} />} cursor={{ stroke: "#2A3B55", strokeDasharray: "3 3" }} />
+          <Tooltip content={<ChartTooltip formatter={fmt} />} cursor={{ stroke: "#3A3D44", strokeDasharray: "3 3" }} />
           <Area dataKey="mc_band" name="Monte Carlo 5–95%" stroke="none" fill={STRATEGY} fillOpacity={0.1} isAnimationActive={false} />
           <Line dataKey="mc_median" name="Monte Carlo median" stroke={STRATEGY} strokeOpacity={0.55} strokeDasharray="4 4" strokeWidth={1.2} dot={false} isAnimationActive={false} />
           <Line dataKey="buy_and_hold" name="Buy & hold" stroke={BENCHMARK} strokeWidth={1.7} dot={false} isAnimationActive={false} />
@@ -109,7 +109,7 @@ function OutcomeRow({ label, q, color }: { label: string; q: Quantiles; color: s
         {label}
       </td>
       {(["p5", "p25", "p50", "p75", "p95"] as const).map((key) => (
-        <td key={key} className={cn("num px-3 py-2 text-right text-[11.5px]", q[key] > 0 ? "text-pos" : q[key] < 0 ? "text-neg" : "text-muted")}>
+        <td key={key} className={cn("num px-3 py-2 text-right text-[12px]", q[key] > 0 ? "text-pos" : q[key] < 0 ? "text-neg" : "text-muted")}>
           {pct(q[key])}
         </td>
       ))}
@@ -179,7 +179,7 @@ export default function Predictor() {
             </Button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[12px] text-faint">
           <span>Walk-forward: retrained quarterly on past data only, so no look-ahead.</span>
           <span>·</span>
           <span>Long when the predicted return is above 0, short when below.</span>
@@ -246,7 +246,7 @@ export default function Predictor() {
             <div className="px-3 pb-2 pt-4">
               <EquityChart result={result} />
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[12px] text-faint">
               <span className="flex items-center gap-1.5"><span className="h-1.5 w-3 rounded-full" style={{ background: STRATEGY }} />Long/short model</span>
               <span className="flex items-center gap-1.5"><span className="h-1.5 w-3 rounded-full" style={{ background: BENCHMARK }} />Buy &amp; hold</span>
               <span className="flex items-center gap-1.5"><span className="h-1.5 w-3 rounded-sm opacity-40" style={{ background: STRATEGY }} />Monte Carlo 5–95% (dashed: median)</span>
@@ -259,7 +259,7 @@ export default function Predictor() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[520px] text-left">
                   <thead className="border-b border-line bg-base/30">
-                    <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                    <tr className="text-[12px] text-muted">
                       <th className="px-4 py-2.5 font-medium">Metric</th>
                       <th className="px-3 py-2.5 text-right font-medium">Model</th>
                       <th className="px-4 py-2.5 text-right font-medium">Buy &amp; hold</th>
@@ -284,7 +284,7 @@ export default function Predictor() {
                   </tbody>
                 </table>
               </div>
-              <div className="border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+              <div className="border-t border-line-soft px-4 py-2 text-[12px] text-faint">
                 {result.params.model} · initial training {result.test_period.train_days_initial} days · retrained every {result.params.retrain_every_days} days · {result.params.cost_bps} bps per flip
               </div>
             </div>
@@ -293,7 +293,7 @@ export default function Predictor() {
               <SectionHeader title="Feature importance" subtitle="Final model, trained on all history" />
               <div className="space-y-2 p-4">
                 {result.feature_importance.map(({ feature, importance }) => (
-                  <div key={feature} className="grid grid-cols-[140px_minmax(0,1fr)_44px] items-center gap-2 text-[11.5px]">
+                  <div key={feature} className="grid grid-cols-[140px_minmax(0,1fr)_44px] items-center gap-2 text-[12px]">
                     <span className="truncate text-muted">{FEATURE_LABELS[feature] ?? feature}</span>
                     <div className="h-2 overflow-hidden rounded-full bg-white/[0.04]">
                       <div className="h-full rounded-full" style={{ width: `${(importance / maxImportance) * 100}%`, background: STRATEGY, opacity: 0.8 }} />
@@ -313,7 +313,7 @@ export default function Predictor() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left">
                 <thead className="border-b border-line bg-base/30">
-                  <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                  <tr className="text-[12px] text-muted">
                     <th className="px-4 py-2.5 font-medium">Series</th>
                     {["5th", "25th", "Median", "75th", "95th"].map((h) => (
                       <th key={h} className="px-3 py-2.5 text-right font-medium">{h}</th>
@@ -331,7 +331,7 @@ export default function Predictor() {
           <div className="panel border-neu/20 bg-neu/[0.03] p-4">
             <div className="flex items-start gap-2.5">
               <AlertTriangle size={15} className="mt-0.5 shrink-0 text-neu" />
-              <div className="text-[11.5px] leading-relaxed text-muted">
+              <div className="text-[12px] leading-relaxed text-muted">
                 <span className="font-medium text-neu">Interpretation limits.</span> Next-day returns are mostly noise. An
                 information coefficient near 0 and a hit rate near 50% mean the model has no edge, and a single lucky equity
                 curve can hide that, which is why the Monte Carlo range is shown. Costs are a flat estimate; slippage,

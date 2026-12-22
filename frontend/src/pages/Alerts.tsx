@@ -47,7 +47,7 @@ export default function Alerts() {
       )}
       {result && <Card title={`Check complete: ${result.fired.length} alert${result.fired.length === 1 ? "" : "s"} fired`}>
         {result.fired.map((x, i) => <p key={i} className="text-[12px] text-ink">{x.message}</p>)}
-        {result.errors.map((x) => <p key={x} className="text-[11.5px] text-neg">{x}</p>)}
+        {result.errors.map((x) => <p key={x} className="text-[12px] text-neg">{x}</p>)}
         {!result.fired.length && !result.errors.length && <p className="text-[12px] text-muted">No rules triggered.</p>}
       </Card>}
       <Card title="New alert">
@@ -67,11 +67,11 @@ export default function Alerts() {
       <Card title="Alert rules" bodyClass="p-0" footer="A rule that fires is quiet for 20 hours before it can fire again. Price moves use the change since the previous close.">
         {d?.rules.length ? d.rules.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center gap-3 border-b border-line-soft px-4 py-2.5 text-[12px] last:border-0">
-            <label className="flex items-center gap-1 text-[11px] text-muted"><input type="checkbox" checked={r.active} onChange={(e) => toggle(r, { active: e.target.checked })} /> Active</label>
+            <label className="flex items-center gap-1 text-[12px] text-muted"><input type="checkbox" checked={r.active} onChange={(e) => toggle(r, { active: e.target.checked })} /> Active</label>
             <div className="min-w-0 flex-1">
               <div className="text-ink">{r.ticker && <b className="mr-1">{r.ticker}</b>}{r.description.replace(/ \(params\.[^)]*\)/, "")}{r.threshold != null && <span className="num text-accent"> · {r.threshold}</span>}
                 {Object.entries(r.params).map(([k, x]) => <span key={k} className="text-faint"> · {k.replace("_", " ")} {String(x)}</span>)}</div>
-              <div className="text-[10.5px] text-faint">{r.last_triggered_at ? `Last triggered ${new Date(r.last_triggered_at).toLocaleString()}` : "Not triggered yet"}{r.email ? " · email on" : ""}</div>
+              <div className="text-[12px] text-faint">{r.last_triggered_at ? `Last triggered ${new Date(r.last_triggered_at).toLocaleString()}` : "Not triggered yet"}{r.email ? " · email on" : ""}</div>
             </div>
             <button type="button" aria-label="Delete alert" className="text-faint hover:text-neg" onClick={() => { if (confirm("Delete this alert?")) void run(async () => { await api.del(`/alerts/${r.id}`); setV((x) => x + 1); }); }}><Trash2 size={13} /></button>
           </div>

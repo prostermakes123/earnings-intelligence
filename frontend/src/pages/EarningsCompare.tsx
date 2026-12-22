@@ -44,7 +44,7 @@ export default function EarningsCompare() {
               {c.error ? <div className="p-4"><ErrorBox message={c.error} /></div> : c.quarters.length === 0 ? <div className="p-4"><Unavailable>No earnings history returned.</Unavailable></div> : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-[12px]">
-                    <thead className="bg-surface text-[10px] uppercase tracking-wider text-muted">
+                    <thead className="bg-surface text-[12px] text-muted">
                       <tr>{["Quarter", "Reported", "EPS", "Est.", "Surprise", "EPS q/q", "EPS y/y", "Revenue", "Rev. est.", "Rev. surprise", "1-day move", "vs SPY", "5-day move"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr>
                     </thead>
                     <tbody>

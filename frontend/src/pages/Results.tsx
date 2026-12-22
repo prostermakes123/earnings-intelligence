@@ -46,7 +46,7 @@ function ScoreBlock({
     <div className="panel p-3.5">
       <div className="label">{label}</div>
       <div className={cn("num mt-2 text-[22px] font-semibold leading-none", tone ?? "text-ink")}>{value}</div>
-      {sub && <div className="mt-1.5 text-[10.5px] text-muted">{sub}</div>}
+      {sub && <div className="mt-1.5 text-[12px] text-muted">{sub}</div>}
     </div>
   );
 }
@@ -163,7 +163,7 @@ export default function Results() {
 
   return (
     <div className="space-y-5 animate-fade-up">
-      <div className="flex items-center gap-2 text-[11.5px] text-muted">
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 hover:text-ink">
           <ArrowLeft size={13} /> Back
         </button>
@@ -259,7 +259,7 @@ export default function Results() {
           <div className="px-3 pb-2 pt-4">
             <DistributionChart positive={result.positive_count} neutral={result.neutral_count} negative={result.negative_count} height={212} />
           </div>
-          <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+          <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[12px] text-faint">
             <span>{data.segments.length} analyzed segments</span>
             <span>Operator remarks excluded from findings</span>
           </div>
@@ -274,12 +274,12 @@ export default function Results() {
           <div className="px-3 pb-2 pt-4">
             <TrendChart
               data={timeline}
-              series={[{ key: "Score", name: "Segment score", color: "#14B8A6" }]}
+              series={[{ key: "Score", name: "Segment score", color: "#C8A464" }]}
               height={212}
               formatter={(value: number) => fmtScore(value)}
             />
           </div>
-          <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+          <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[12px] text-faint">
             <span>Early prepared remarks → Q&A → closing</span>
             <span>Hover for segment score</span>
           </div>
@@ -296,7 +296,7 @@ export default function Results() {
             <div key={row.section} className="flex items-center justify-between gap-3 border-b border-line-soft py-2 last:border-0">
               <div>
                 <div className="text-[12px] text-ink">{row.section}</div>
-                <div className="text-[10px] text-faint">
+                <div className="text-[12px] text-faint">
                   {row.count} segments · {row.positive} pos / {row.negative} neg
                 </div>
               </div>
@@ -318,12 +318,12 @@ export default function Results() {
                 className="block w-full px-4 py-3 text-left hover:bg-white/[0.025]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-faint">
+                  <span className="text-[12px] text-faint">
                     {segment.speaker} · {segment.section}
                   </span>
-                  <span className="num text-[11.5px] font-semibold text-pos">{fmtScore(segment.score)}</span>
+                  <span className="num text-[12px] font-semibold text-pos">{fmtScore(segment.score)}</span>
                 </div>
-                <p className="mt-1 line-clamp-3 text-[11.5px] leading-relaxed text-ink/90">“{segment.text}”</p>
+                <p className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-ink/90">“{segment.text}”</p>
               </button>
             ))}
           </div>
@@ -339,12 +339,12 @@ export default function Results() {
                 className="block w-full px-4 py-3 text-left hover:bg-white/[0.025]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-faint">
+                  <span className="text-[12px] text-faint">
                     {segment.speaker} · {segment.section}
                   </span>
-                  <span className="num text-[11.5px] font-semibold text-neg">{fmtScore(segment.score)}</span>
+                  <span className="num text-[12px] font-semibold text-neg">{fmtScore(segment.score)}</span>
                 </div>
-                <p className="mt-1 line-clamp-3 text-[11.5px] leading-relaxed text-ink/90">“{segment.text}”</p>
+                <p className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-ink/90">“{segment.text}”</p>
               </button>
             ))}
           </div>
@@ -379,21 +379,21 @@ export default function Results() {
                 className="block w-full px-4 py-3.5 text-left transition-colors hover:bg-white/[0.025]"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="num text-[10px] text-faint">#{index + 1}</span>
+                  <span className="num text-[12px] text-faint">#{index + 1}</span>
                   <Badge tone={finding.sentiment_score > 0 ? "positive" : finding.sentiment_score < 0 ? "negative" : "neutral"}>
                     {finding.event_type.replaceAll("_", " ")}
                   </Badge>
                   <Badge tone="muted">{finding.topic}</Badge>
-                  <span className="num ml-auto text-[11.5px] font-semibold" style={{ color: finding.sentiment_score > 0 ? "#22C55E" : "#F43F5E" }}>
+                  <span className="num ml-auto text-[12px] font-semibold" style={{ color: finding.sentiment_score > 0 ? "#3FB27F" : "#E5484D" }}>
                     {fmtScore(finding.sentiment_score)}
                   </span>
                 </div>
                 <p className="mt-1.5 text-[12.5px] font-medium text-ink">{finding.description}</p>
                 <div className="mt-2 rounded-lg border border-line bg-base/40 p-2.5">
                   <Quote size={11} className="mb-1 text-faint" />
-                  <p className="text-[11.5px] italic leading-relaxed text-muted">{finding.evidence}</p>
+                  <p className="text-[12px] italic leading-relaxed text-muted">{finding.evidence}</p>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-faint">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-faint">
                   <span>{finding.speaker}</span>
                   <span>·</span>
                   <span>{finding.role}</span>
@@ -402,7 +402,7 @@ export default function Results() {
                   <span>·</span>
                   <span>confidence {(finding.confidence * 100).toFixed(0)}%</span>
                 </div>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+                <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
                   <span className="text-ink/80">Why it matters: </span>
                   {finding.why_it_matters}
                 </p>
@@ -440,7 +440,7 @@ export default function Results() {
               <div>
                 <div className="label mb-1.5">Constructive</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {outlook.drivers.length === 0 && <span className="text-[11px] text-faint">None detected</span>}
+                  {outlook.drivers.length === 0 && <span className="text-[12px] text-faint">None detected</span>}
                   {outlook.drivers.map((driver) => (
                     <Badge key={driver} tone="positive">
                       {driver}
@@ -451,7 +451,7 @@ export default function Results() {
               <div>
                 <div className="label mb-1.5">Cautious</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {outlook.risks.length === 0 && <span className="text-[11px] text-faint">None detected</span>}
+                  {outlook.risks.length === 0 && <span className="text-[12px] text-faint">None detected</span>}
                   {outlook.risks.map((risk) => (
                     <Badge key={risk} tone="negative">
                       {risk}
@@ -463,7 +463,7 @@ export default function Results() {
             <div className="space-y-2 border-t border-line-soft pt-3">
               {outlook.sections.map((section) => (
                 <div key={section.topic}>
-                  <div className="flex items-center justify-between text-[11.5px]">
+                  <div className="flex items-center justify-between text-[12px]">
                     <span className="text-muted">
                       {section.topic} <span className="text-faint">· {section.count} segments</span>
                     </span>
@@ -472,10 +472,10 @@ export default function Results() {
                   <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.min(100, Math.abs(section.score) * 100)}%`, background: section.score >= 0 ? "#22C55E" : "#F43F5E" }}
+                      style={{ width: `${Math.min(100, Math.abs(section.score) * 100)}%`, background: section.score >= 0 ? "#3FB27F" : "#E5484D" }}
                     />
                   </div>
-                  <p className="mt-1 line-clamp-1 text-[10.5px] italic text-faint">“{section.evidence}”</p>
+                  <p className="mt-1 line-clamp-1 text-[12px] italic text-faint">“{section.evidence}”</p>
                 </div>
               ))}
             </div>
@@ -490,17 +490,17 @@ export default function Results() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] text-ink">{topic.topic}</span>
                   <span className="flex items-center gap-2">
-                    <span className="text-[10px] text-faint">{topic.count} seg</span>
-                    <span className={cn("num text-[11.5px] font-medium", scoreColor(topic.score))}>{fmtScore(topic.score)}</span>
+                    <span className="text-[12px] text-faint">{topic.count} seg</span>
+                    <span className={cn("num text-[12px] font-medium", scoreColor(topic.score))}>{fmtScore(topic.score)}</span>
                   </span>
                 </div>
                 <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/[0.05]">
                   <div
                     className="h-full rounded-full"
-                    style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#22C55E" : "#F43F5E" }}
+                    style={{ width: `${Math.min(100, Math.abs(topic.score) * 100)}%`, background: topic.score >= 0 ? "#3FB27F" : "#E5484D" }}
                   />
                 </div>
-                <p className="mt-1 line-clamp-1 text-[10.5px] text-faint">{topic.evidence}</p>
+                <p className="mt-1 line-clamp-1 text-[12px] text-faint">{topic.evidence}</p>
               </div>
             ))}
           </div>
@@ -543,7 +543,7 @@ export default function Results() {
             ))}
           </div>
         )}
-        <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+        <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[12px] text-faint">
           <span>{segments.length} of {data.segments.length} segments shown</span>
           <span>Segment text is stored verbatim; scores are model output</span>
         </div>
@@ -552,7 +552,7 @@ export default function Results() {
       <div className="panel border-neu/20 bg-neu/[0.03] p-4">
         <div className="flex items-start gap-2.5">
           <AlertTriangle size={15} className="mt-0.5 shrink-0 text-neu" />
-          <div className="text-[11.5px] leading-relaxed text-muted">
+          <div className="text-[12px] leading-relaxed text-muted">
             <span className="font-medium text-neu">Research use only.</span> Sentiment scores describe language, not
             expected returns. Findings quote the transcript verbatim; the model can misread sarcasm, hedging, or
             complex conditional statements. {data.is_demo && "This transcript is a synthetic demo fixture, not a real earnings call. "}
@@ -587,18 +587,18 @@ function SegmentRow({ segment, active, onSelect }: { segment: Segment; active: b
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="num text-[10px] text-faint">#{segment.ordinal}</span>
-        <span className="text-[11.5px] font-medium text-ink">{segment.speaker}</span>
+        <span className="num text-[12px] text-faint">#{segment.ordinal}</span>
+        <span className="text-[12px] font-medium text-ink">{segment.speaker}</span>
         <Badge tone="muted">{segment.role}</Badge>
-        <span className="text-[10px] text-faint">{segment.section}</span>
+        <span className="text-[12px] text-faint">{segment.section}</span>
         {segment.forward_looking && <Badge tone="info">forward-looking</Badge>}
-        <span className={cn("num ml-auto text-[11.5px] font-semibold", scoreColor(segment.score))}>{fmtScore(segment.score)}</span>
+        <span className={cn("num ml-auto text-[12px] font-semibold", scoreColor(segment.score))}>{fmtScore(segment.score)}</span>
       </div>
       <p className="mt-1.5 text-[12px] leading-relaxed text-ink/85">{segment.text}</p>
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
         <Confidence value={segment.confidence} />
         {segment.topics.map((topic) => (
-          <span key={topic} className="rounded border border-line bg-white/[0.02] px-1.5 py-0.5 text-[9.5px] text-muted">
+          <span key={topic} className="rounded border border-line bg-white/[0.02] px-1.5 py-0.5 text-[12px] text-muted">
             {topic}
           </span>
         ))}

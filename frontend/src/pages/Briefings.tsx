@@ -54,8 +54,8 @@ export default function Briefings() {
         <Card title="History" bodyClass="p-2">
           <div className="max-h-[70vh] space-y-0.5 overflow-y-auto">{list.data?.briefings.length ? list.data.briefings.map((x) => (
             <button key={x.id} type="button" onClick={() => setId(x.id)} className={cn("block w-full rounded-md px-2 py-1.5 text-left text-[12px]", x.id === id ? "bg-accent/10 text-ink" : "text-muted hover:bg-white/[0.04]")}>
-              {x.briefing_date}<span className="ml-1 text-[10.5px] text-faint">{new Date(x.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {x.trigger}</span></button>
-          )) : <p className="p-2 text-[11.5px] text-faint">No briefings yet.</p>}</div>
+              {x.briefing_date}<span className="ml-1 text-[12px] text-faint">{new Date(x.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {x.trigger}</span></button>
+          )) : <p className="p-2 text-[12px] text-faint">No briefings yet.</p>}</div>
         </Card>
         {!b || !s ? (load.busy ? <div className="skeleton h-96 rounded-lg" /> : <Unavailable>Generate a briefing to see today's summary.</Unavailable>) : (
           <div className="space-y-4">

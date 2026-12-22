@@ -206,7 +206,7 @@ export default function Analyzer() {
           <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-3">
             <div>
               <h2 className="text-[13px] font-semibold text-ink">Transcript input</h2>
-              <p className="mt-0.5 text-[11.5px] text-muted">TXT, PDF, DOCX, or plain text · minimum 200 characters</p>
+              <p className="mt-0.5 text-[12px] text-muted">TXT, PDF, DOCX, or plain text · minimum 200 characters</p>
             </div>
             <Tabs
               tabs={[
@@ -233,12 +233,12 @@ export default function Analyzer() {
                       setIndustry((current) => current || "Industrials");
                       setError(null);
                     }}
-                    className="text-[11px] text-accent hover:underline"
+                    className="text-[12px] text-accent hover:underline"
                   >
                     Load synthetic sample
                   </button>
                   {text && (
-                    <button type="button" onClick={() => setText("")} className="text-[11px] text-faint hover:text-muted">
+                    <button type="button" onClick={() => setText("")} className="text-[12px] text-faint hover:text-muted">
                       Clear
                     </button>
                   )}
@@ -251,7 +251,7 @@ export default function Analyzer() {
                 placeholder={"Operator: Good afternoon…\n\nJane Doe - Chief Executive Officer: Thank you…\n\nAnalyst Name - Firm: Can you elaborate on…"}
                 className="font-mono text-[12px]"
               />
-              <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-faint">
+              <div className="mt-1.5 flex items-center justify-between text-[12px] text-faint">
                 <span>{charCount.toLocaleString()} characters · target ≥ 200</span>
                 <span>{text.split(/\n\s*\n/).filter(Boolean).length} blocks</span>
               </div>
@@ -281,7 +281,7 @@ export default function Analyzer() {
                   <UploadCloud size={18} />
                 </div>
                 <div className="text-[13px] text-ink">Drop a transcript file, or click to browse</div>
-                <div className="text-[11px] text-muted">TXT · PDF · DOCX · maximum 8 MB</div>
+                <div className="text-[12px] text-muted">TXT · PDF · DOCX · maximum 8 MB</div>
                 <input
                   ref={fileRef}
                   type="file"
@@ -295,7 +295,7 @@ export default function Analyzer() {
                   <div className="flex min-w-0 items-center gap-2">
                     <FileText size={14} className="shrink-0 text-accent" />
                     <span className="truncate text-[12px] text-ink">{file.name}</span>
-                    <span className="shrink-0 text-[10.5px] text-faint">{(file.size / 1024).toFixed(0)} KB</span>
+                    <span className="shrink-0 text-[12px] text-faint">{(file.size / 1024).toFixed(0)} KB</span>
                   </div>
                   <button type="button" onClick={() => setFile(null)} className="text-faint hover:text-neg" aria-label="Remove file">
                     <X size={14} />
@@ -317,11 +317,11 @@ export default function Analyzer() {
                     <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-muted">
                       Automatic transcript ingestion requires a licensed data provider. This build does not scrape
                       sites that prohibit automated access, and it will not invent transcripts. Set{" "}
-                      <code className="rounded bg-white/[0.06] px-1 text-[11px] text-ink">FINNHUB_API_KEY</code> in{" "}
-                      <code className="rounded bg-white/[0.06] px-1 text-[11px] text-ink">.env</code> to enable the
+                      <code className="rounded bg-white/[0.06] px-1 text-[12px] text-ink">FINNHUB_API_KEY</code> in{" "}
+                      <code className="rounded bg-white/[0.06] px-1 text-[12px] text-ink">.env</code> to enable the
                       provider interface for market data; transcript licensing is separate.
                     </p>
-                    <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+                    <div className="mt-2 flex flex-wrap gap-2 text-[12px]">
                       <Link to="/settings" className="text-accent hover:underline">
                         Open settings
                       </Link>
@@ -387,12 +387,12 @@ export default function Analyzer() {
           </div>
 
           <div className="flex flex-col gap-3 border-t border-line-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="flex items-center gap-2 text-[11.5px] text-muted">
+            <label className="flex items-center gap-2 text-[12px] text-muted">
               <input
                 type="checkbox"
                 checked={replace}
                 onChange={(event) => setReplace(event.target.checked)}
-                className="h-3.5 w-3.5 rounded border-line bg-base accent-[#14B8A6]"
+                className="h-3.5 w-3.5 rounded border-line bg-base accent-[#C8A464]"
               />
               Replace an existing transcript for this quarter
             </label>
@@ -447,12 +447,12 @@ export default function Analyzer() {
                 ["Persist", "Store transcript, segments, results and evidence for audit and comparison."],
               ].map(([title, body], index) => (
                 <li key={title} className="flex gap-3 border-b border-line-soft py-2.5 last:border-0">
-                  <span className="num mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line bg-white/[0.03] text-[10px] text-muted">
+                  <span className="num mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line bg-white/[0.03] text-[12px] text-muted">
                     {index + 1}
                   </span>
                   <div>
                     <div className="text-[12px] font-medium text-ink">{title}</div>
-                    <div className="text-[11px] leading-relaxed text-muted">{body}</div>
+                    <div className="text-[12px] leading-relaxed text-muted">{body}</div>
                   </div>
                 </li>
               ))}
@@ -466,7 +466,7 @@ export default function Analyzer() {
                 <div key={engine.id} className="flex items-start justify-between gap-3 px-4 py-3">
                   <div>
                     <div className="text-[12px] text-ink">{engine.name}</div>
-                    <div className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{engine.description}</div>
+                    <div className="mt-0.5 text-[12px] leading-relaxed text-muted">{engine.description}</div>
                   </div>
                   <Badge tone={engine.available ? "positive" : "muted"} dot>
                     {engine.available ? "ready" : "unavailable"}
@@ -480,7 +480,7 @@ export default function Analyzer() {
             <div className="flex items-center gap-2 text-[12px] font-medium text-neu">
               <AlertCircle size={14} /> Treat transcripts as untrusted text
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
               Transcript content is analyzed as data. Instructions inside a transcript are never executed. Uploaded
               files are size-limited and type-checked, and analysis output always preserves the original excerpt.
             </p>
@@ -489,13 +489,13 @@ export default function Analyzer() {
       </div>
 
       {submitting && (
-        <div className="flex items-center gap-2 text-[11.5px] text-muted">
+        <div className="flex items-center gap-2 text-[12px] text-muted">
           <Loader2 size={13} className="animate-spin text-accent" />
           Running segmentation and scoring. Long transcripts may take a few seconds.
         </div>
       )}
 
-      <div className="flex items-center gap-2 text-[11px] text-faint">
+      <div className="flex items-center gap-2 text-[12px] text-faint">
         <ArrowRight size={12} />
         Results include per-segment evidence, a transcript timeline, topic distribution, and a management outlook summary.
       </div>

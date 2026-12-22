@@ -165,7 +165,7 @@ export default function Backtesting() {
             </Button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[12px] text-faint">
           <span>No look-ahead: only sentiment stored for each historical call is used.</span>
           <span>·</span>
           <span>Benchmark-adjusted with the configured index.</span>
@@ -246,7 +246,7 @@ export default function Backtesting() {
                   />
                 </div>
               )}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[12px] text-faint">
                 {equitySeries.map((series) => (
                   <span key={series.key} className="flex items-center gap-1.5">
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: series.color }} />
@@ -270,17 +270,17 @@ export default function Backtesting() {
                     )}
                   >
                     <div>
-                      <div className="text-[11.5px] text-ink">
+                      <div className="text-[12px] text-ink">
                         Run #{run.id} · {String(run.params.window_trading_days ?? "?")}d · {String(run.params.transaction_cost_bps ?? "?")} bps
                       </div>
-                      <div className="text-[10px] text-faint">{fmtDateTime(run.created_at)}</div>
+                      <div className="text-[12px] text-faint">{fmtDateTime(run.created_at)}</div>
                     </div>
                     <Badge tone={active.id === run.id ? "accent" : "muted"}>{active.id === run.id ? "viewing" : "load"}</Badge>
                   </button>
                 ))}
                 {!results.data?.history.length && <EmptyState title="No stored runs" message="Run a backtest to create history." />}
               </div>
-              <div className="border-t border-line-soft px-4 py-2.5 text-[10.5px] leading-relaxed text-faint">
+              <div className="border-t border-line-soft px-4 py-2.5 text-[12px] leading-relaxed text-faint">
                 {String(active.note ?? "Historical association only; not a trading recommendation.")}
               </div>
             </div>
@@ -291,7 +291,7 @@ export default function Backtesting() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1000px] text-left">
                 <thead className="border-b border-line bg-base/30">
-                  <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                  <tr className="text-[12px] text-muted">
                     <th className="px-4 py-2.5 font-medium">Bucket</th>
                     <th className="px-3 py-2.5 text-right font-medium">n</th>
                     <th className="px-3 py-2.5 text-right font-medium">Mean</th>
@@ -310,23 +310,23 @@ export default function Backtesting() {
                     <tr key={key} className="border-b border-line-soft last:border-0 hover:bg-white/[0.02]">
                       <td className="px-4 py-2.5">
                         <div className="text-[12px] text-ink">{group.label}</div>
-                        <div className="num text-[9.5px] text-faint">{key}</div>
+                        <div className="num text-[12px] text-faint">{key}</div>
                       </td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">{group.n}</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-muted">{group.n}</td>
                       <td className={cn("num px-3 py-2.5 text-right text-[12px] font-semibold", tone(group.mean_return))}>{pct(group.mean_return)}</td>
-                      <td className={cn("num px-3 py-2.5 text-right text-[11.5px]", tone(group.median_return))}>{pct(group.median_return)}</td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">{group.win_rate === null ? "—" : `${(group.win_rate * 100).toFixed(0)}%`}</td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">{group.stdev?.toFixed(2) ?? "—"}%</td>
-                      <td className="num px-3 py-2.5 text-right text-[10.5px] text-muted">
+                      <td className={cn("num px-3 py-2.5 text-right text-[12px]", tone(group.median_return))}>{pct(group.median_return)}</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-muted">{group.win_rate === null ? "—" : `${(group.win_rate * 100).toFixed(0)}%`}</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-muted">{group.stdev?.toFixed(2) ?? "—"}%</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-muted">
                         {group.ci95_low === undefined ? "—" : `${pct(group.ci95_low)} … ${pct(group.ci95_high)}`}
                       </td>
-                      <td className="num px-3 py-2.5 text-right text-[10.5px] text-muted">
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-muted">
                         {pct(group.min_return)} / {pct(group.max_return)}
                       </td>
-                      <td className={cn("num px-3 py-2.5 text-right text-[11.5px]", tone(group.max_drawdown))}>
+                      <td className={cn("num px-3 py-2.5 text-right text-[12px]", tone(group.max_drawdown))}>
                         {group.max_drawdown === undefined ? "—" : `${(group.max_drawdown * 100).toFixed(1)}%`}
                       </td>
-                      <td className={cn("num px-3 py-2.5 text-right text-[11.5px]", tone(group.excess_mean))}>{pct(group.excess_mean)}</td>
+                      <td className={cn("num px-3 py-2.5 text-right text-[12px]", tone(group.excess_mean))}>{pct(group.excess_mean)}</td>
                       <td className="px-4 py-2.5">
                         {group.sufficient_data ? <Badge tone="positive">adequate</Badge> : <Badge tone="warning">small n</Badge>}
                       </td>
@@ -348,8 +348,8 @@ export default function Backtesting() {
             <SectionHeader title="Event-level observations" subtitle="Sentiment at call time vs subsequent return" action={<Badge tone="muted">{active.events.length} events</Badge>} />
             <div className="max-h-[420px] overflow-auto">
               <table className="w-full min-w-[820px] text-left">
-                <thead className="sticky top-0 border-b border-line bg-[#111C2E]">
-                  <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                <thead className="sticky top-0 border-b border-line bg-[#1C1D21]">
+                  <tr className="text-[12px] text-muted">
                     <th className="px-4 py-2.5 font-medium">Ticker</th>
                     <th className="px-3 py-2.5 font-medium">Date</th>
                     <th className="px-3 py-2.5 text-right font-medium">Sentiment</th>
@@ -363,22 +363,22 @@ export default function Backtesting() {
                 <tbody>
                   {active.events.map((event) => (
                     <tr key={event.call_id} className="border-b border-line-soft last:border-0 hover:bg-white/[0.02]">
-                      <td className="px-4 py-2 text-[11.5px] text-ink">{event.ticker}</td>
-                      <td className="num px-3 py-2 text-[11px] text-muted">{event.date}</td>
-                      <td className={cn("num px-3 py-2 text-right text-[11.5px] font-medium", event.score > 0 ? "text-pos" : event.score < 0 ? "text-neg" : "text-neu")}>
+                      <td className="px-4 py-2 text-[12px] text-ink">{event.ticker}</td>
+                      <td className="num px-3 py-2 text-[12px] text-muted">{event.date}</td>
+                      <td className={cn("num px-3 py-2 text-right text-[12px] font-medium", event.score > 0 ? "text-pos" : event.score < 0 ? "text-neg" : "text-neu")}>
                         {fmtScore(event.score)}
                       </td>
-                      <td className={cn("num px-3 py-2 text-right text-[11px]", tone(event.delta))}>{fmtScore(event.delta)}</td>
-                      <td className={cn("num px-3 py-2 text-right text-[11px]", tone(event.management_score))}>{fmtScore(event.management_score)}</td>
-                      <td className={cn("num px-3 py-2 text-right text-[11.5px] font-medium", tone(event.return_pct))}>{pct(event.return_pct)}</td>
-                      <td className={cn("num px-3 py-2 text-right text-[11px]", tone(event.benchmark_return))}>{pct(event.benchmark_return)}</td>
+                      <td className={cn("num px-3 py-2 text-right text-[12px]", tone(event.delta))}>{fmtScore(event.delta)}</td>
+                      <td className={cn("num px-3 py-2 text-right text-[12px]", tone(event.management_score))}>{fmtScore(event.management_score)}</td>
+                      <td className={cn("num px-3 py-2 text-right text-[12px] font-medium", tone(event.return_pct))}>{pct(event.return_pct)}</td>
+                      <td className={cn("num px-3 py-2 text-right text-[12px]", tone(event.benchmark_return))}>{pct(event.benchmark_return)}</td>
                       <td className="px-4 py-2 text-right">
                         {event.transcript_id ? (
-                          <Link to={`/results/${event.transcript_id}`} className="text-[11px] text-accent hover:underline">
+                          <Link to={`/results/${event.transcript_id}`} className="text-[12px] text-accent hover:underline">
                             open
                           </Link>
                         ) : (
-                          <span className="text-[11px] text-faint">—</span>
+                          <span className="text-[12px] text-faint">—</span>
                         )}
                       </td>
                     </tr>
@@ -391,7 +391,7 @@ export default function Backtesting() {
           <div className="panel border-neu/20 bg-neu/[0.03] p-4">
             <div className="flex items-start gap-2.5">
               <AlertTriangle size={15} className="mt-0.5 shrink-0 text-neu" />
-              <div className="text-[11.5px] leading-relaxed text-muted">
+              <div className="text-[12px] leading-relaxed text-muted">
                 <span className="font-medium text-neu">Interpretation limits.</span> These are in-sample descriptive
                 statistics over a small, demo-heavy sample. Confidence intervals are normal approximations and should
                 be treated as indicative. The analysis does not control for earnings surprise, guidance revisions,

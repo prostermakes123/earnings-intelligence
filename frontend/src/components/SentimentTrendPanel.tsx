@@ -106,7 +106,7 @@ export function SentimentTrendPanel({
 
   const series = useMemo(() => {
     if (mode === "average") {
-      return [{ key: "Average", name: "Average tracked", color: "#14B8A6" }];
+      return [{ key: "Average", name: "Average tracked", color: "#C8A464" }];
     }
     const available = data?.series.map((item) => item.ticker) ?? selected;
     return available.map((ticker, index) => ({
@@ -132,7 +132,7 @@ export function SentimentTrendPanel({
           <LineChartIcon size={14} className="text-faint" />
           <div>
             <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
-            <p className="mt-0.5 text-[11px] text-muted">
+            <p className="mt-0.5 text-[12px] text-muted">
               {mode === "average" ? "Equal-weighted mean of latest calls per period" : "Score by earnings period · −1.00 to +1.00"}
             </p>
           </div>
@@ -165,22 +165,22 @@ export function SentimentTrendPanel({
                 type="date"
                 value={from}
                 onChange={(event) => setFrom(event.target.value)}
-                className="h-8 w-[124px] py-0 text-[11.5px]"
+                className="h-8 w-[124px] py-0 text-[12px]"
                 aria-label="From date"
               />
-              <span className="text-[11px] text-faint">→</span>
+              <span className="text-[12px] text-faint">→</span>
               <Input
                 type="date"
                 value={to}
                 onChange={(event) => setTo(event.target.value)}
-                className="h-8 w-[124px] py-0 text-[11.5px]"
+                className="h-8 w-[124px] py-0 text-[12px]"
                 aria-label="To date"
               />
             </div>
           )}
           <Link
             to="/sentiment"
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[11.5px] text-muted hover:text-ink"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[12px] text-muted hover:text-ink"
           >
             Full view <ArrowUpRight size={12} />
           </Link>
@@ -196,7 +196,7 @@ export function SentimentTrendPanel({
                 key={company.ticker}
                 onClick={() => toggleTicker(company.ticker)}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[10.5px] font-medium transition-colors",
+                  "inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[12px] font-medium transition-colors",
                   active
                     ? "border-accent/35 bg-accent/10 text-ink"
                     : "border-line bg-white/[0.02] text-muted hover:text-ink",
@@ -207,7 +207,7 @@ export function SentimentTrendPanel({
               </button>
             );
           })}
-          <span className="ml-auto text-[10px] text-faint">Select up to 8</span>
+          <span className="ml-auto text-[12px] text-faint">Select up to 8</span>
         </div>
       )}
 
@@ -235,7 +235,7 @@ export function SentimentTrendPanel({
           />
         </div>
       )}
-      <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+      <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[12px] text-faint">
         <span>{ranged.length} periods shown · click through to company pages for evidence</span>
         <span>Positive above zero · negative below zero</span>
       </div>

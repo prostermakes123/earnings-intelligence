@@ -1,22 +1,27 @@
 @import "tailwindcss";
 
+/* Graphite desk: warm graphite surfaces, one brass accent, green and red only for gains and losses. */
 @theme {
-  --color-base: #0B1220;
-  --color-surface: #111C2E;
-  --color-panel: #162338;
-  --color-line: #23324A;
-  --color-line-soft: #1B2940;
-  --color-accent: #14B8A6;
-  --color-accent-light: #5EEAD4;
-  --color-pos: #22C55E;
-  --color-neg: #F43F5E;
-  --color-neu: #e7c84b;
-  --color-ink: #F8FAFC;
-  --color-muted: #94A3B8;
-  --color-faint: #64748B;
+  --color-base: #17181B;
+  --color-surface: #1C1D21;
+  --color-panel: #212328;
+  --color-raised: #292B30;
+  --color-line: #33353B;
+  --color-line-soft: #2A2C31;
+  --color-accent: #C8A464;
+  --color-accent-light: #E2C68C;
+  --color-pos: #3FB27F;
+  --color-neg: #E5484D;
+  --color-neu: #A9B1BE;
+  --color-warn: #E0954A;
+  --color-info: #8FAFD6;
+  --color-ink: #ECEAE4;
+  --color-muted: #A19E96;
+  --color-faint: #747169;
 
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 @layer base {
@@ -25,23 +30,29 @@
   }
   body {
     @apply bg-base text-ink font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.5;
   }
   ::selection {
-    background: rgba(20, 184, 166, 0.25);
+    background: rgba(200, 164, 100, 0.28);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: #0A101C;
+    background: var(--color-base);
   }
   ::-webkit-scrollbar-thumb {
-    background: #23324A;
+    background: var(--color-line);
     border-radius: 6px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #33465F;
+    background: #45484F;
   }
   input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(0.7);
@@ -50,30 +61,54 @@
 }
 
 @layer components {
+  /* Cards are flat and lightly separated; the page background does the grouping. */
   .panel {
-    @apply bg-panel border border-line rounded-lg;
+    @apply bg-panel border border-line-soft rounded-md;
   }
   .panel-flat {
-    @apply bg-surface border border-line rounded-lg;
+    @apply bg-surface border border-line-soft rounded-md;
   }
+  /* Field and figure labels: sentence case, never tracked capitals. */
   .label {
-    @apply text-[11px] uppercase tracking-[0.14em] text-muted;
+    @apply text-[12px] font-medium text-muted;
   }
+  /* Figures: proportional Plex with aligned (tabular) digits, so columns line up without a code font. */
   .num {
-    @apply font-mono tabular-nums;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+  .figure {
+    @apply font-display font-semibold tracking-tight;
+    font-variant-numeric: tabular-nums;
   }
   .row-hover {
-    @apply transition-colors hover:bg-white/[0.025];
+    @apply transition-colors hover:bg-white/[0.03];
   }
   .focus-ring {
-    @apply focus:outline-none focus:border-accent/60 focus:ring-2 focus:ring-accent/10;
+    @apply focus:outline-none focus:border-accent/60 focus:ring-2 focus:ring-accent/15;
   }
 }
 
-@keyframes fade-up {
+/* Page change: a short fade, nothing more. */
+@keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-up {
+  animation: fade-in 0.18s ease-out both;
+}
+
+/* The one orchestrated moment: the key figure at the top of a page settles in. */
+@keyframes figure-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    letter-spacing: 0.02em;
   }
   to {
     opacity: 1;
@@ -81,8 +116,8 @@
   }
 }
 
-.animate-fade-up {
-  animation: fade-up 0.35s ease-out both;
+.animate-figure {
+  animation: figure-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 @keyframes shimmer {
@@ -95,7 +130,15 @@
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #162338 0%, #1D2B42 50%, #162338 100%);
+  background: linear-gradient(90deg, #212328 0%, #2A2C31 50%, #212328 100%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-figure,
+  .skeleton {
+    animation: none;
+  }
 }

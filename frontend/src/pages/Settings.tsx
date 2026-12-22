@@ -214,7 +214,7 @@ export default function Settings() {
                 />
               </Field>
             </div>
-            <div className="border-t border-line-soft px-4 py-2.5 text-[10.5px] text-faint">
+            <div className="border-t border-line-soft px-4 py-2.5 text-[12px] text-faint">
               Changing windows requires a recompute on the Event Study page or a price refresh here.
             </div>
           </div>
@@ -249,7 +249,7 @@ export default function Settings() {
               <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-[12px] text-ink">Refresh market data</div>
-                  <div className="text-[10.5px] text-muted">
+                  <div className="text-[12px] text-muted">
                     Fetch the last two years of daily closes for tracked tickers and the benchmark, then recompute event studies.
                   </div>
                 </div>
@@ -260,7 +260,7 @@ export default function Settings() {
               <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-[12px] text-ink">Regenerate demo transcripts</div>
-                  <div className="text-[10.5px] text-muted">
+                  <div className="text-[12px] text-muted">
                     Recreate synthetic fixtures for any missing quarters. Existing user transcripts are untouched.
                   </div>
                 </div>
@@ -271,7 +271,7 @@ export default function Settings() {
               <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-[12px] text-ink">Clear demo data</div>
-                  <div className="text-[10.5px] text-muted">
+                  <div className="text-[12px] text-muted">
                     Delete every transcript whose source is <code className="text-muted">demo_fixture</code>, plus all notifications.
                   </div>
                 </div>
@@ -305,7 +305,7 @@ export default function Settings() {
                 ["Benchmark", data.meta.benchmark],
                 ["Last price session", data.meta.last_price_date ?? "—"],
               ].map(([label, value]) => (
-                <div key={String(label)} className="flex items-center justify-between py-2.5 text-[11.5px]">
+                <div key={String(label)} className="flex items-center justify-between py-2.5 text-[12px]">
                   <span className="text-muted">{label}</span>
                   <span className="num text-ink">{String(value)}</span>
                 </div>
@@ -319,8 +319,8 @@ export default function Settings() {
               {data.meta.engines.map((engine) => (
                 <div key={engine.id} className="flex items-start justify-between gap-2 px-4 py-2.5">
                   <div>
-                    <div className="text-[11.5px] text-ink">{engine.name}</div>
-                    <div className="text-[10px] text-faint">{engine.kind}</div>
+                    <div className="text-[12px] text-ink">{engine.name}</div>
+                    <div className="text-[12px] text-faint">{engine.kind}</div>
                   </div>
                   <Badge tone={engine.available ? "positive" : "muted"} dot>
                     {engine.available ? "ready" : "missing"}
@@ -334,7 +334,7 @@ export default function Settings() {
             <div className="flex items-center gap-2 text-[12px] font-medium text-neu">
               <AlertTriangle size={14} /> Demo data disclosure
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
               {data.meta.demo_calls} transcript{data.meta.demo_calls === 1 ? "" : "s"} are synthetic fixtures written
               for this build. Executive names and figures in them are fictional. They are labelled{" "}
               <span className="text-neu">DEMO</span> throughout the app. Stock prices, by contrast, are fetched from
@@ -344,7 +344,7 @@ export default function Settings() {
 
           <div className="panel overflow-hidden">
             <SectionHeader title="Deployment configuration" subtitle="Environment variables" icon={<KeyRound size={14} />} />
-            <div className="space-y-2 px-4 py-3 text-[10.5px] leading-relaxed text-muted">
+            <div className="space-y-2 px-4 py-3 text-[12px] leading-relaxed text-muted">
               {[
                 ["DATABASE_URL", "SQLite by default; set a PostgreSQL URL to switch."],
                 ["MARKET_PROVIDER", "yahoo (no key) | finnhub (needs FINNHUB_API_KEY) | none."],
@@ -354,7 +354,7 @@ export default function Settings() {
                 ["FINNHUB_API_KEY", "Server-side only. Never exposed to the browser."],
               ].map(([name, note]) => (
                 <div key={name} className="border-b border-line-soft pb-2 last:border-0 last:pb-0">
-                  <code className="text-[10.5px] text-ink">{name}</code>
+                  <code className="text-[12px] text-ink">{name}</code>
                   <div className="mt-0.5">{note}</div>
                 </div>
               ))}
@@ -364,7 +364,7 @@ export default function Settings() {
 
           <div className="panel overflow-hidden">
             <SectionHeader title="Storage metadata" subtitle="Audit timestamps" />
-            <div className="px-4 py-3 text-[11px] leading-relaxed text-muted">
+            <div className="px-4 py-3 text-[12px] leading-relaxed text-muted">
               <div className="flex items-center justify-between">
                 <span>Last settings read</span>
                 <span className="num text-ink">{fmtDateTime(new Date().toISOString())}</span>

@@ -89,7 +89,7 @@ export function SentimentTable({
         <button
           onClick={() => toggleSort(key)}
           className={cn(
-            "inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.1em] transition-colors hover:text-ink",
+            "inline-flex items-center gap-1 text-[12px] transition-colors hover:text-ink",
             active ? "text-ink" : "text-muted",
             align === "right" && "flex-row-reverse",
           )}
@@ -106,7 +106,7 @@ export function SentimentTable({
       <div className="flex flex-col gap-3 border-b border-line-soft px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
-          <p className="mt-0.5 text-[11.5px] text-muted">
+          <p className="mt-0.5 text-[12px] text-muted">
             {subtitle} · {visible.length} of {rows.length} companies
           </p>
         </div>
@@ -138,15 +138,15 @@ export function SentimentTable({
               type="date"
               value={from}
               onChange={(event) => setFrom(event.target.value)}
-              className="h-8 w-[124px] py-0 text-[11.5px]"
+              className="h-8 w-[124px] py-0 text-[12px]"
               aria-label="From date"
             />
-            <span className="text-[11px] text-faint">→</span>
+            <span className="text-[12px] text-faint">→</span>
             <Input
               type="date"
               value={to}
               onChange={(event) => setTo(event.target.value)}
-              className="h-8 w-[124px] py-0 text-[11.5px]"
+              className="h-8 w-[124px] py-0 text-[12px]"
               aria-label="To date"
             />
           </div>
@@ -184,13 +184,13 @@ export function SentimentTable({
             <thead className="border-b border-line bg-base/30">
               <tr>
                 {header("ticker", "Ticker")}
-                <th className="px-3 py-2.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">Company</th>
+                <th className="px-3 py-2.5 text-[12px] font-medium text-muted">Company</th>
                 {header("date", "Earnings date")}
                 {header("score", "Sentiment", "right")}
-                <th className="px-3 py-2.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">Direction</th>
+                <th className="px-3 py-2.5 text-[12px] font-medium text-muted">Direction</th>
                 {header("confidence", "Confidence")}
                 {header("delta", "Change", "right")}
-                <th className="px-3 py-2.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">Key finding</th>
+                <th className="px-3 py-2.5 text-[12px] font-medium text-muted">Key finding</th>
               </tr>
             </thead>
             <tbody>
@@ -210,11 +210,11 @@ export function SentimentTable({
                   >
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="num rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                        <span className="num rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[12px] font-semibold text-ink">
                           {row.ticker}
                         </span>
                         {row.is_demo && (
-                          <span className="rounded border border-neu/25 bg-neu/10 px-1 py-0.5 text-[8.5px] font-semibold uppercase tracking-wider text-neu">
+                          <span className="rounded border border-neu/25 bg-neu/10 px-1 py-0.5 text-[12px] font-semibold text-neu">
                             Demo
                           </span>
                         )}
@@ -222,11 +222,11 @@ export function SentimentTable({
                     </td>
                     <td className={cn("max-w-[230px] px-3 py-2.5", compact && "max-w-[170px]")}>
                       <div className="truncate text-[12.5px] text-ink">{row.company}</div>
-                      <div className="truncate text-[10.5px] text-faint">{row.industry}</div>
+                      <div className="truncate text-[12px] text-faint">{row.industry}</div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
                       <div className="num text-[12px] text-ink">{fmtDate(row.earnings_date, { month: "short", day: "numeric", year: "numeric" })}</div>
-                      <div className="text-[10.5px] text-faint">{row.period ?? "—"}</div>
+                      <div className="text-[12px] text-faint">{row.period ?? "—"}</div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right">
                       <span className={cn("num text-[13px] font-semibold", scoreColor(row.score))}>{fmtScore(row.score)}</span>
@@ -241,7 +241,7 @@ export function SentimentTable({
                       <Delta value={row.delta} />
                     </td>
                     <td className="max-w-[320px] px-3 py-2.5">
-                      <span className="line-clamp-2 text-[11.5px] leading-snug text-muted" title={row.key_finding}>
+                      <span className="line-clamp-2 text-[12px] leading-snug text-muted" title={row.key_finding}>
                         {row.key_finding}
                       </span>
                     </td>
@@ -252,7 +252,7 @@ export function SentimentTable({
           </table>
         </div>
       )}
-      <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[10.5px] text-faint">
+      <div className="flex items-center justify-between border-t border-line-soft px-4 py-2 text-[12px] text-faint">
         <span>
           Score range −1.00 to +1.00 · change vs prior analyzed call · click a row for evidence
         </span>

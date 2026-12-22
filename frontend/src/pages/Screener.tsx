@@ -93,11 +93,11 @@ export default function Screener() {
               return (
                 <div key={i} className="rounded-md border border-line-soft p-2">
                   <div className="flex items-center gap-1">
-                    <select value={f.key} onChange={(e) => set({ key: e.target.value })} aria-label="Metric" className="flex-1 rounded border border-line bg-base/60 px-1.5 py-1 text-[11.5px] text-ink">
+                    <select value={f.key} onChange={(e) => set({ key: e.target.value })} aria-label="Metric" className="flex-1 rounded border border-line bg-base/60 px-1.5 py-1 text-[12px] text-ink">
                       {FIELDS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
                     <button type="button" aria-label="Remove filter" onClick={() => setFilters(filters.filter((_, j) => j !== i))} className="text-muted hover:text-neg"><X size={14} /></button>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-1 text-[11px] text-faint">
+                  <div className="mt-1.5 flex items-center gap-1 text-[12px] text-faint">
                     <Input value={f.min} onChange={(e) => set({ min: e.target.value })} placeholder="min" inputMode="decimal" aria-label="Minimum" className="py-1" />
                     <Input value={f.max} onChange={(e) => set({ max: e.target.value })} placeholder="max" inputMode="decimal" aria-label="Maximum" className="py-1" />
                     <span className="w-14 shrink-0">{field.unit}</span>
@@ -107,8 +107,8 @@ export default function Screener() {
             })}
             <Button size="sm" onClick={() => setFilters([...filters, { key: "pe", min: "", max: "" }])}><Plus size={12} /> Add filter</Button>
             <div className="pt-2"><div className="label mb-1">Presets</div>
-              {PRESETS.map((p) => <button key={p.name} type="button" onClick={() => setFilters(p.filters)} className="block py-0.5 text-left text-[11.5px] text-accent hover:underline">{p.name}</button>)}
-              {filters.length > 0 && <button type="button" onClick={() => setFilters([])} className="mt-1 text-[11px] text-muted hover:text-ink">Clear all</button>}
+              {PRESETS.map((p) => <button key={p.name} type="button" onClick={() => setFilters(p.filters)} className="block py-0.5 text-left text-[12px] text-accent hover:underline">{p.name}</button>)}
+              {filters.length > 0 && <button type="button" onClick={() => setFilters([])} className="mt-1 text-[12px] text-muted hover:text-ink">Clear all</button>}
             </div>
             <form className="pt-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api.post("/screener/universe", { ticker: addTicker }); setAddTicker(""); data.refetch(); }); }}>
               <div className="label mb-1">Add a ticker to the universe</div>

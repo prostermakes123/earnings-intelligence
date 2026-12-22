@@ -17,15 +17,16 @@ function Loading() {
   return <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-5 rounded" />)}</div>;
 }
 
-function QuoteTile({ q, yieldQuote }: { q: Quote; yieldQuote?: boolean }) {
+function QuoteRow({ q, yieldQuote }: { q: Quote; yieldQuote?: boolean }) {
+  const missing = q.error || q.price == null;
   return (
-    <div className="rounded-md border border-line-soft bg-base/40 px-3 py-2">
-      <div className="truncate text-[11px] text-muted">{q.label}</div>
-      {q.error || q.price == null ? <div className="mt-1 text-[12px] text-faint">Unavailable</div> : (
-        <div className="mt-0.5 flex items-baseline justify-between gap-2">
-          <span className="num text-[15px] font-semibold text-ink">{yieldQuote ? `${num(q.price, 2)}%` : num(q.price, 2)}</span>
-          <Change value={q.change_pct} />
-        </div>
+    <div className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2 last:border-0">
+      <span className="truncate text-[13px] text-muted">{q.label}</span>
+      {missing ? <span className="text-[12px] text-faint">Unavailable</span> : (
+        <span className="flex items-baseline gap-3">
+          <span className="num text-[14px] font-medium text-ink">{yieldQuote ? `${num(q.price, 2)}%` : num(q.price, 2)}</span>
+          <span className="w-16 text-right text-[13px]"><Change value={q.change_pct} /></span>
+        </span>
       )}
     </div>
   );
@@ -34,16 +35,34 @@ function QuoteTile({ q, yieldQuote }: { q: Quote; yieldQuote?: boolean }) {
 function MarketWidget({ range }: { range: string }) {
   const m = useApi<{ indices: Quote[]; yields: Quote[] }>("/markets/overview");
   const chart = useApi<{ prices: { date: string; close: number }[] }>(`/markets/chart/%5EGSPC?range=${range}`);
+  const spx = m.data?.indices.find((q) => q.symbol === "^GSPC");
+  const others = m.data?.indices.filter((q) => q !== spx) ?? [];
+  const up = (spx?.change_pct ?? 0) >= 0;
   return (
-    <Card title="Market overview" subtitle="Indices, volatility and Treasury yields · Yahoo Finance, may be delayed" action={<Link to="/markets" className="text-[11px] text-accent hover:underline">Open</Link>}>
-      {m.error ? <ErrorBox message={m.error} /> : !m.data ? <Loading /> : (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">{m.data.indices.map((q) => <QuoteTile key={q.symbol} q={q} />)}</div>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{m.data.yields.map((q) => <QuoteTile key={q.symbol} q={q} yieldQuote />)}</div>
-          {chart.data && <LineChartSimple data={chart.data.prices} series={[{ key: "close", name: "S&P 500" }]} height={160} yFormat={(v) => num(v, 0)} />}
+    <section className="panel grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-[14px] font-semibold text-ink">S&amp;P 500</h2>
+          <Link to="/markets" className="text-[13px] text-accent hover:underline">All markets</Link>
         </div>
-      )}
-    </Card>
+        {m.error ? <div className="mt-3"><ErrorBox message={m.error} /></div> : !spx ? <div className="mt-3"><Loading /></div> : (
+          <div className="animate-figure mt-1 flex flex-wrap items-baseline gap-x-4">
+            <span className="figure text-[56px] leading-none text-ink md:text-[68px]">{num(spx.price, 2)}</span>
+            <span className={cn("figure text-[28px] leading-none", up ? "text-pos" : "text-neg")}>{frac(spx.change_pct, 2, true)}</span>
+          </div>
+        )}
+        <p className="mt-2 text-[12px] text-faint">Yahoo Finance, may be delayed{spx?.as_of ? `. Last price ${new Date(spx.as_of).toLocaleString()}` : ""}.</p>
+        {chart.data && <div className="mt-3"><LineChartSimple data={chart.data.prices} series={[{ key: "close", name: "S&P 500" }]} height={190} yFormat={(v) => num(v, 0)} /></div>}
+      </div>
+      <div className="border-t border-line-soft bg-surface/60 px-5 py-4 lg:border-l lg:border-t-0">
+        {m.data && <>
+          <h3 className="text-[13px] font-semibold text-ink">Indices</h3>
+          <div className="mt-1">{others.map((q) => <QuoteRow key={q.symbol} q={q} />)}</div>
+          <h3 className="mt-4 text-[13px] font-semibold text-ink">Treasury yields</h3>
+          <div className="mt-1">{m.data.yields.map((q) => <QuoteRow key={q.symbol} q={q} yieldQuote />)}</div>
+        </>}
+      </div>
+    </section>
   );
 }
 
@@ -61,7 +80,7 @@ function EarningsWidget() {
   const guidance = (recent.data?.events ?? []).filter((e) => e.synthesis?.guidance_comparison?.new_guidance);
   return (
     <Card title="Earnings overview" subtitle={`Mega-cap reports (over USD ${((recent.data?.market_cap_floor ?? 2e11) / 1e9).toFixed(0)}B), last 7 days and next 7 days`}
-      action={<Link to="/earnings" className="text-[11px] text-accent hover:underline">Open</Link>}>
+      action={<Link to="/earnings" className="text-[12px] text-accent hover:underline">Open</Link>}>
       {recent.error ? <ErrorBox message={recent.error} /> : !recent.data ? <Loading /> : (
         <div className="space-y-3 text-[12px]">
           <div><div className="label mb-1">Recent announcements</div>
@@ -102,7 +121,7 @@ function NewsWidget({ watchlistId }: { watchlistId: number | null }) {
     </a>
   ));
   return (
-    <Card title="News overview" action={<Link to="/news" className="text-[11px] text-accent hover:underline">Open</Link>}>
+    <Card title="News overview" action={<Link to="/news" className="text-[12px] text-accent hover:underline">Open</Link>}>
       <div className="space-y-3">
         <div><div className="label mb-1">AI market summary</div>
           {brief.data?.ai_summary ? <p className="text-[12px] leading-relaxed text-muted">{brief.data.ai_summary.summary} <span className="text-faint">(AI-generated, {brief.data.ai_summary.model}, {new Date(brief.data.created_at).toLocaleString()})</span></p>
@@ -122,7 +141,7 @@ function MacroWidget() {
   const m = useApi<{ indicators: Indicator[] }>("/macro/snapshot?compact=true");
   const pick = ["CPIAUCSL", "PCEPI", "FEDFUNDS", "A191RL1Q225SBEA", "UNRATE", "DGS10", "DGS2", "T10Y2Y"];
   return (
-    <Card title="Macroeconomic overview" subtitle="FRED · observation dates shown" action={<Link to="/macro" className="text-[11px] text-accent hover:underline">Open</Link>}>
+    <Card title="Macroeconomic overview" subtitle="FRED · observation dates shown" action={<Link to="/macro" className="text-[12px] text-accent hover:underline">Open</Link>}>
       {m.error ? <ErrorBox message={m.error} /> : !m.data ? <Loading /> : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {pick.map((id) => {
@@ -157,7 +176,7 @@ export default function Overview() {
   };
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Workspace" title="Overview" description="Markets, earnings, news and the economy in one place."
+      <PageHeader title={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })} description="Markets, earnings, news and the economy."
         actions={<Button size="sm" onClick={() => setEditing((v) => !v)}><Settings2 size={13} /> {editing ? "Done" : "Customize"}</Button>} />
       {editing && (
         <div className="panel grid gap-4 p-4 md:grid-cols-3">
@@ -181,7 +200,7 @@ export default function Overview() {
             </select></label>
           <div><span className="label mb-2 block">Chart time range</span>
             <div className="flex gap-1">{RANGES.map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setRange(v)} className={cn("rounded border px-2 py-1 text-[11px]", range === v ? "border-accent text-ink" : "border-line text-muted")}>{l}</button>
+              <button key={v} type="button" onClick={() => setRange(v)} className={cn("rounded border px-2 py-1 text-[12px]", range === v ? "border-accent text-ink" : "border-line text-muted")}>{l}</button>
             ))}</div></div>
         </div>
       )}

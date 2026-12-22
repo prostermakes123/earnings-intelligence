@@ -187,13 +187,13 @@ export default function EventStudy() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] uppercase tracking-[0.12em] text-faint">Event window</span>
+            <span className="text-[12px] text-faint">Event window</span>
             {[1, 3, 5, 10, 20].map((size) => (
               <button
                 key={size}
                 onClick={() => setWindow(String(size))}
                 className={cn(
-                  "num rounded-md border px-2.5 py-1 text-[11.5px] transition-colors",
+                  "num rounded-md border px-2.5 py-1 text-[12px] transition-colors",
                   window === String(size)
                     ? "border-accent/40 bg-accent/10 text-ink"
                     : "border-line bg-white/[0.02] text-muted hover:text-ink",
@@ -202,7 +202,7 @@ export default function EventStudy() {
                 {size}d
               </button>
             ))}
-            <span className="ml-auto text-[10.5px] text-faint">
+            <span className="ml-auto text-[12px] text-faint">
               Base = first close on/after earnings date · benchmark {String(study.data.ticker === "SPY" ? "—" : "SPY")}
             </span>
           </div>
@@ -238,24 +238,24 @@ export default function EventStudy() {
               <div className="px-3 pb-2 pt-4" style={{ height: 300 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={windows} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
-                    <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: "#94A3B8", fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: "#94A3B8", fontSize: 11 }} axisLine={false} tickLine={false} width={52} tickFormatter={(value) => `${Number(value).toFixed(1)}%`} />
+                    <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} width={52} tickFormatter={(value) => `${Number(value).toFixed(1)}%`} />
                     <Tooltip content={<ChartTooltip formatter={(value: number) => `${Number(value).toFixed(2)}%`} />} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
-                    <ReferenceLine y={0} stroke="#334155" strokeDasharray="2 3" />
-                    <Bar dataKey="average_return" name="Stock" fill="#14B8A6" fillOpacity={0.85} radius={[3, 3, 0, 0]} maxBarSize={20} />
-                    <Bar dataKey="average_benchmark" name="Benchmark" fill="#5AA9FF" fillOpacity={0.7} radius={[3, 3, 0, 0]} maxBarSize={20} />
+                    <ReferenceLine y={0} stroke="#45484F" strokeDasharray="2 3" />
+                    <Bar dataKey="average_return" name="Stock" fill="#C8A464" fillOpacity={0.85} radius={[3, 3, 0, 0]} maxBarSize={20} />
+                    <Bar dataKey="average_benchmark" name="Benchmark" fill="#8FAFD6" fillOpacity={0.7} radius={[3, 3, 0, 0]} maxBarSize={20} />
                     <Bar dataKey="average_abnormal" name="Abnormal" radius={[3, 3, 0, 0]} maxBarSize={20}>
                       {windows.map((entry) => (
-                        <Cell key={entry.size} fill={(entry.average_abnormal ?? 0) >= 0 ? "#22C55E" : "#F43F5E"} fillOpacity={0.9} />
+                        <Cell key={entry.size} fill={(entry.average_abnormal ?? 0) >= 0 ? "#3FB27F" : "#E5484D"} fillOpacity={0.9} />
                       ))}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="flex items-center gap-4 border-t border-line-soft px-4 py-2 text-[10.5px] text-muted">
+              <div className="flex items-center gap-4 border-t border-line-soft px-4 py-2 text-[12px] text-muted">
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-accent" /> Stock</span>
-                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#5AA9FF]" /> Benchmark</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#8FAFD6]" /> Benchmark</span>
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-pos" /> Abnormal</span>
               </div>
             </div>
@@ -273,12 +273,12 @@ export default function EventStudy() {
                 <div className="px-3 pb-2 pt-4" style={{ height: 264 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart margin={{ top: 8, right: 14, left: -16, bottom: 0 }}>
-                      <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" />
+                      <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" />
                       <XAxis
                         type="number"
                         dataKey="score"
                         domain={[-1, 1]}
-                        tick={{ fill: "#94A3B8", fontSize: 11 }}
+                        tick={{ fill: "#A19E96", fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                         tickFormatter={(value) => Number(value).toFixed(1)}
@@ -287,7 +287,7 @@ export default function EventStudy() {
                       <YAxis
                         type="number"
                         dataKey="abnormal"
-                        tick={{ fill: "#94A3B8", fontSize: 11 }}
+                        tick={{ fill: "#A19E96", fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                         width={52}
@@ -295,15 +295,15 @@ export default function EventStudy() {
                         name="Abnormal"
                       />
                       <ZAxis range={[64, 64]} />
-                      <ReferenceLine x={0} stroke="#334155" strokeDasharray="2 3" />
-                      <ReferenceLine y={0} stroke="#334155" strokeDasharray="2 3" />
+                      <ReferenceLine x={0} stroke="#45484F" strokeDasharray="2 3" />
+                      <ReferenceLine y={0} stroke="#45484F" strokeDasharray="2 3" />
                       <Tooltip
-                        cursor={{ strokeDasharray: "3 3", stroke: "#2A3B55" }}
+                        cursor={{ strokeDasharray: "3 3", stroke: "#3A3D44" }}
                         content={({ active, payload }: any) => {
                           if (!active || !payload?.length) return null;
                           const point = payload[0].payload;
                           return (
-                            <div className="rounded-lg border border-line bg-[#0F1A2B]/95 px-3 py-2 text-[11px] shadow-xl">
+                            <div className="rounded-lg border border-line bg-[#292B30]/95 px-3 py-2 text-[12px] shadow-xl">
                               <div className="font-medium text-ink">{point.period}</div>
                               <div className="mt-1 text-muted">Sentiment {fmtScore(point.score)}</div>
                               <div className="text-muted">Abnormal {point.abnormal.toFixed(2)}%</div>
@@ -311,12 +311,12 @@ export default function EventStudy() {
                           );
                         }}
                       />
-                      <Scatter data={scatter} fill="#14B8A6" fillOpacity={0.85} />
+                      <Scatter data={scatter} fill="#C8A464" fillOpacity={0.85} />
                     </ScatterChart>
                   </ResponsiveContainer>
                 </div>
               )}
-              <div className="border-t border-line-soft px-4 py-2 text-[10.5px] leading-relaxed text-faint">
+              <div className="border-t border-line-soft px-4 py-2 text-[12px] leading-relaxed text-faint">
                 Correlation is descriptive. A small sample can produce a large coefficient by chance; this is not a
                 predictive claim.
               </div>
@@ -333,7 +333,7 @@ export default function EventStudy() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-left">
                 <thead className="border-b border-line bg-base/30">
-                  <tr className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                  <tr className="text-[12px] text-muted">
                     <th className="px-4 py-2.5 font-medium">Period</th>
                     <th className="px-3 py-2.5 font-medium">Date</th>
                     <th className="px-3 py-2.5 text-right font-medium">Base</th>
@@ -349,29 +349,29 @@ export default function EventStudy() {
                   {selectedEvents.map((row) => (
                     <tr key={row.call_id} className="border-b border-line-soft last:border-0 hover:bg-white/[0.025]">
                       <td className="px-4 py-2.5 text-[12px] text-ink">{row.period}</td>
-                      <td className="num px-3 py-2.5 text-[11.5px] text-muted">{fmtDate(row.earnings_date)}</td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">{row.base_close === null ? "—" : `$${fmtNumber(row.base_close, 2)}`}</td>
-                      <td className="num px-3 py-2.5 text-right text-[11.5px] text-muted">{row.end_close === null ? "—" : `$${fmtNumber(row.end_close, 2)}`}</td>
+                      <td className="num px-3 py-2.5 text-[12px] text-muted">{fmtDate(row.earnings_date)}</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-muted">{row.base_close === null ? "—" : `$${fmtNumber(row.base_close, 2)}`}</td>
+                      <td className="num px-3 py-2.5 text-right text-[12px] text-muted">{row.end_close === null ? "—" : `$${fmtNumber(row.end_close, 2)}`}</td>
                       <td className={cn("num px-3 py-2.5 text-right text-[12px] font-semibold", returnColor(row.return_pct))}>
                         {row.return_pct > 0 ? "+" : ""}
                         {row.return_pct.toFixed(2)}%
                       </td>
-                      <td className={cn("num px-3 py-2.5 text-right text-[11.5px]", returnColor(row.benchmark_return))}>
+                      <td className={cn("num px-3 py-2.5 text-right text-[12px]", returnColor(row.benchmark_return))}>
                         {row.benchmark_return === null ? "—" : `${row.benchmark_return > 0 ? "+" : ""}${row.benchmark_return.toFixed(2)}%`}
                       </td>
-                      <td className={cn("num px-3 py-2.5 text-right text-[11.5px] font-medium", returnColor(row.abnormal_return))}>
+                      <td className={cn("num px-3 py-2.5 text-right text-[12px] font-medium", returnColor(row.abnormal_return))}>
                         {row.abnormal_return === null ? "—" : `${row.abnormal_return > 0 ? "+" : ""}${row.abnormal_return.toFixed(2)}%`}
                       </td>
-                      <td className={cn("num px-3 py-2.5 text-right text-[11.5px]", returnColor(row.volume_change_pct))}>
+                      <td className={cn("num px-3 py-2.5 text-right text-[12px]", returnColor(row.volume_change_pct))}>
                         {row.volume_change_pct === null ? "—" : `${row.volume_change_pct > 0 ? "+" : ""}${row.volume_change_pct.toFixed(0)}%`}
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         {row.transcript_id ? (
-                          <Link to={`/results/${row.transcript_id}`} className="inline-flex items-center gap-1 text-[11.5px] text-accent hover:underline">
+                          <Link to={`/results/${row.transcript_id}`} className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline">
                             Analysis <ArrowUpRight size={11} />
                           </Link>
                         ) : (
-                          <span className="text-[11px] text-faint">—</span>
+                          <span className="text-[12px] text-faint">—</span>
                         )}
                       </td>
                     </tr>
@@ -379,7 +379,7 @@ export default function EventStudy() {
                 </tbody>
               </table>
             </div>
-            <div className="border-t border-line-soft px-4 py-2.5 text-[10.5px] leading-relaxed text-faint">
+            <div className="border-t border-line-soft px-4 py-2.5 text-[12px] leading-relaxed text-faint">
               Window definition: base is the first trading close on or after the earnings date; the end is the close N
               trading sessions later. Returns are simple close-to-close changes. Abnormal return subtracts the
               same-window benchmark return. Volume Δ compares the base session's volume with the prior 20-session

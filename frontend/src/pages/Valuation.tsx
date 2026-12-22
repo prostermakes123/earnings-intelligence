@@ -45,7 +45,7 @@ function DCFTab() {
           <Card title={`${d.company} — assumptions`} subtitle={`${d.units}. ${d.source}. Edit a value, then click outside it.`}>
             <div className="grid gap-4 xl:grid-cols-2">
               <div>
-                <table className="w-full text-[12px]"><thead><tr className="text-[10px] uppercase text-muted"><th className="text-left">Year</th>{[1, 2, 3, 4, 5].map((y) => <th key={y} className="px-1">{y}</th>)}</tr></thead>
+                <table className="w-full text-[12px]"><thead><tr className="text-[12px] text-muted"><th className="text-left">Year</th>{[1, 2, 3, 4, 5].map((y) => <th key={y} className="px-1">{y}</th>)}</tr></thead>
                   <tbody>
                     {(["growth", "operating_margin"] as const).map((k) => (
                       <tr key={k}><td className="pr-2 text-muted">{k === "growth" ? "Revenue growth %" : "Operating margin %"}</td>
@@ -56,11 +56,11 @@ function DCFTab() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {SCALARS.map(([k, label, isPct]) => (
-                  <label key={k} className="text-[11.5px]"><span className="text-muted">{label}{isPct ? " %" : ""}</span>
+                  <label key={k} className="text-[12px]"><span className="text-muted">{label}{isPct ? " %" : ""}</span>
                     {isPct ? pctInput(a[k] as number, (v) => setA({ ...a, [k]: v }), label) : (
                       <Input inputMode="decimal" aria-label={label} defaultValue={String(a[k] ?? "")} key={`${k}-${a[k]}`} className="py-1 text-right"
                         onBlur={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v)) setA({ ...a, [k]: v }); }} />)}
-                    <span className="block text-[10px] text-faint">{d.provenance[k]}</span></label>
+                    <span className="block text-[12px] text-faint">{d.provenance[k]}</span></label>
                 ))}
               </div>
             </div>
@@ -76,7 +76,7 @@ function DCFTab() {
               </div>
               {result.warnings.map((w) => <ErrorBox key={w} message={w} />)}
               <Card title="Five-year projection" subtitle="USD millions; FCF = EBIT × (1 − tax) + D&A − CapEx − ΔNWC" bodyClass="p-0" footer={result.disclaimer}>
-                <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[10px] uppercase text-muted"><tr>
+                <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[12px] text-muted"><tr>
                   {["Year", "Revenue", "Growth", "EBIT", "NOPAT", "D&A", "CapEx", "ΔNWC", "FCF", "Discount", "PV of FCF"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr></thead>
                   <tbody>{result.projection.map((r) => <tr key={r.year} className="border-t border-line-soft">
                     <td className="px-3 py-1.5">{r.year}</td>{[r.revenue].map((v, i) => <td key={i} className="num px-3 text-right">{num(v, 0)}</td>)}
@@ -87,7 +87,7 @@ function DCFTab() {
               </Card>
               <div className="grid gap-4 xl:grid-cols-2">
                 <Card title="Sensitivity: value per share" subtitle="Rows WACC, columns terminal growth">
-                  <table className="w-full text-[12px]"><thead><tr><th className="text-left text-[10px] text-muted">WACC \ g</th>{result.sensitivity.terminal_growth.map((g) => <th key={g} className="num text-muted">{pts(g * 100, 1)}</th>)}</tr></thead>
+                  <table className="w-full text-[12px]"><thead><tr><th className="text-left text-[12px] text-muted">WACC \ g</th>{result.sensitivity.terminal_growth.map((g) => <th key={g} className="num text-muted">{pts(g * 100, 1)}</th>)}</tr></thead>
                     <tbody>{result.sensitivity.wacc.map((w, i) => <tr key={w}><td className="num text-muted">{pts(w * 100, 1)}</td>{result.sensitivity.value_per_share[i].map((v, j) => (
                       <td key={j} className={cn("num px-1 py-0.5 text-center", i === 2 && j === 2 && "bg-accent/15 text-ink")}>{v == null ? "n/a" : num(v, 0)}</td>))}</tr>)}</tbody></table>
                 </Card>
@@ -103,7 +103,7 @@ function DCFTab() {
             </>
           )}
           <Card title="Historical financials (10-K)" subtitle="USD; as originally reported" bodyClass="p-0">
-            <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[10px] uppercase text-muted"><tr>
+            <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[12px] text-muted"><tr>
               {["FY", "Revenue", "Operating income", "Net income", "D&A", "CapEx", "Op. cash flow", "Cash", "LT debt", "Diluted EPS"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr></thead>
               <tbody>{d.historical.map((y) => <tr key={String(y.year)} className="border-t border-line-soft"><td className="px-3 py-1.5">{String(y.year)}</td>
                 {["revenue", "operating_income", "net_income", "depreciation_amortization", "capital_expenditures", "operating_cash_flow", "cash", "long_term_debt"].map((k) => <td key={k} className="num px-3 text-right">{compact(y[k] as number | undefined)}</td>)}
@@ -156,7 +156,7 @@ function CompsTab() {
       {data && (
         <>
           <Card title="Comparable companies" subtitle={`${data.units} Peers: ${data.peer_source}.`} bodyClass="p-0">
-            <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[10px] uppercase text-muted"><tr>
+            <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[12px] text-muted"><tr>
               {["Company", "Market cap", "EV", "Revenue", "EBITDA", "EBIT", "Net income", "P/E", "EV/EBITDA", "EV/Rev.", "Rev. growth", "Op. margin"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr></thead>
               <tbody>{row(data.target, "bg-accent/[0.06]")}{data.peers.map((p) => row(p))}
                 <tr className="border-t border-line text-muted"><td className="px-3 py-1.5">Peer median</td><td colSpan={6} />

@@ -47,7 +47,7 @@ export default function Assistant() {
         description="Answers are built from data retrieved for each question (quotes, fundamentals, earnings, SEC filings, news and macro) and cite their sources. Each section is labelled by kind." />
       <div className="flex flex-wrap gap-1.5">{Object.keys(KIND_LABEL).map((k) => <KindBadge key={k} kind={k} />)}</div>
       <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
-        <Card title="Sessions" bodyClass="p-2" action={<button type="button" onClick={() => setSid(null)} className="flex items-center gap-1 text-[11px] text-accent"><Plus size={12} /> New</button>}>
+        <Card title="Sessions" bodyClass="p-2" action={<button type="button" onClick={() => setSid(null)} className="flex items-center gap-1 text-[12px] text-accent"><Plus size={12} /> New</button>}>
           <div className="max-h-[60vh] space-y-0.5 overflow-y-auto">
             {list.data?.sessions.length ? list.data.sessions.map((s) => (
               <div key={s.id} className={cn("group flex items-center gap-1 rounded-md px-2 py-1.5 text-[12px]", s.id === sid ? "bg-accent/10 text-ink" : "text-muted hover:bg-white/[0.04]")}>
@@ -55,14 +55,14 @@ export default function Assistant() {
                 <button type="button" aria-label="Delete session" className="opacity-0 hover:text-neg group-hover:opacity-100"
                   onClick={() => { if (confirm("Delete this research session?")) void run(async () => { await api.del(`/research/sessions/${s.id}`); if (s.id === sid) setSid(null); list.refetch(); }); }}><Trash2 size={12} /></button>
               </div>
-            )) : <p className="p-2 text-[11.5px] text-faint">No saved sessions.</p>}
+            )) : <p className="p-2 text-[12px] text-faint">No saved sessions.</p>}
           </div>
         </Card>
         <div className="space-y-3">
           {messages.length === 0 && !pending && (
             <Card title="Ask a research question">
               <div className="flex flex-wrap gap-1.5">{EXAMPLES.map((x) => (
-                <button key={x} type="button" onClick={() => ask(x)} className="rounded-full border border-line px-2.5 py-1 text-[11.5px] text-muted hover:border-accent/50 hover:text-ink">{x}</button>
+                <button key={x} type="button" onClick={() => ask(x)} className="rounded-full border border-line px-2.5 py-1 text-[12px] text-muted hover:border-accent/50 hover:text-ink">{x}</button>
               ))}</div>
             </Card>
           )}

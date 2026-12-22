@@ -169,13 +169,13 @@ export default function Watchlist() {
               <div className="flex items-start justify-between gap-2 border-b border-line-soft px-4 py-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Link to={`/companies/${entry.ticker}`} className="num rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-semibold text-ink hover:border-accent/40">
+                    <Link to={`/companies/${entry.ticker}`} className="num rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[12px] font-semibold text-ink hover:border-accent/40">
                       {entry.ticker}
                     </Link>
                     <DirectionBadge label={entry.label ?? "unrated"} />
                   </div>
                   <div className="mt-1.5 text-[12.5px] text-ink">{entry.company_name}</div>
-                  <div className="text-[10.5px] text-faint">{entry.industry}</div>
+                  <div className="text-[12px] text-faint">{entry.industry}</div>
                 </div>
                 <button
                   onClick={() => remove(entry.company_id, entry.ticker)}
@@ -197,8 +197,8 @@ export default function Watchlist() {
                     <Delta value={entry.delta} className="mt-1 justify-end" />
                   </div>
                 </div>
-                <p className="line-clamp-2 text-[11.5px] leading-relaxed text-muted">{entry.key_finding ?? "No analyzed transcript yet."}</p>
-                <div className="mt-auto flex items-center justify-between gap-2 border-t border-line-soft pt-2.5 text-[10.5px] text-faint">
+                <p className="line-clamp-2 text-[12px] leading-relaxed text-muted">{entry.key_finding ?? "No analyzed transcript yet."}</p>
+                <div className="mt-auto flex items-center justify-between gap-2 border-t border-line-soft pt-2.5 text-[12px] text-faint">
                   <span className="flex items-center gap-1.5">
                     <CalendarClock size={11} /> {entry.earnings_date ? fmtDate(entry.earnings_date) : "No call"}
                   </span>
@@ -219,11 +219,11 @@ export default function Watchlist() {
       <div className="panel overflow-hidden">
         <div className="border-b border-line-soft px-4 py-3">
           <h2 className="text-[13px] font-semibold text-ink">Notifications and upcoming calls</h2>
-          <p className="mt-0.5 text-[11.5px] text-muted">
+          <p className="mt-0.5 text-[12px] text-muted">
             Watchlist companies feed the notification review queue when new analysis or drift is detected.
           </p>
         </div>
-        <div className="flex flex-col gap-2 px-4 py-3 text-[11.5px] leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 px-4 py-3 text-[12px] leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between">
           <span>
             Upcoming earnings dates require a provider that supplies an earnings calendar. This build shows the latest
             analyzed call date instead of inventing a calendar.

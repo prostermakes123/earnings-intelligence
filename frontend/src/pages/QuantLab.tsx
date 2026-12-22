@@ -35,7 +35,7 @@ function PerfTable({ r }: { r: Backtest }) {
   const sections = [["Full period", r.full], ["In-sample", r.in_sample], [`Out-of-sample (from ${r.split_date})`, r.out_of_sample]] as const;
   return (
     <div className="overflow-x-auto"><table className="w-full text-[12px]">
-      <thead className="text-[10px] uppercase text-muted"><tr><th className="px-3 py-2 text-left">Metric</th>{sections.map(([l]) => <th key={l} colSpan={2} className="px-3 text-center">{l}</th>)}</tr>
+      <thead className="text-[12px] text-muted"><tr><th className="px-3 py-2 text-left">Metric</th>{sections.map(([l]) => <th key={l} colSpan={2} className="px-3 text-center">{l}</th>)}</tr>
         <tr><th />{sections.map(([l]) => [<th key={l + "s"} className="px-3 text-right normal-case">Strategy</th>, <th key={l + "b"} className="px-3 text-right normal-case">{r.benchmark}</th>])}</tr></thead>
       <tbody>{rows.map(([label, f]) => <tr key={label} className="border-t border-line-soft"><td className="px-3 py-1.5 text-muted">{label}</td>
         {sections.map(([l, s]) => [<td key={l + "s"} className="num px-3 text-right text-ink">{f(s.strategy)}</td>, <td key={l + "b"} className="num px-3 text-right text-muted">{f(s.benchmark)}</td>])}</tr>)}</tbody>
@@ -79,7 +79,7 @@ function BacktestTab() {
 
 function CoefTable({ fit, labels }: { fit: Fit; labels?: Record<string, string> }) {
   return (
-    <table className="w-full text-[12px]"><thead className="text-[10px] uppercase text-muted"><tr>{["Term", "Coefficient", "Std. error", "t-stat"].map((h) => <th key={h} className="px-2 py-1 text-right first:text-left">{h}</th>)}</tr></thead>
+    <table className="w-full text-[12px]"><thead className="text-[12px] text-muted"><tr>{["Term", "Coefficient", "Std. error", "t-stat"].map((h) => <th key={h} className="px-2 py-1 text-right first:text-left">{h}</th>)}</tr></thead>
       <tbody>{Object.keys(fit.coefficients).map((k) => <tr key={k} className="border-t border-line-soft"><td className="px-2 py-1 text-muted">{labels?.[k] ?? k}</td>
         <td className="num px-2 text-right text-ink">{num(fit.coefficients[k], 4)}</td><td className="num px-2 text-right">{num(fit.std_errors[k], 4)}</td>
         <td className="num px-2 text-right">{num(fit.t_stats[k], 2)}</td></tr>)}</tbody></table>
@@ -165,11 +165,11 @@ function OptionsTab() {
       <ErrorBox message={error} />
       {r && (
         <Card title="Prices and Greeks" footer={`${r.assumptions} Vega and rho per 1 percentage point; theta per calendar day. Put-call parity check: ${r.put_call_parity_gap.toExponential(2)}.`}>
-          <table className="w-full text-[12.5px]"><thead className="text-[10px] uppercase text-muted"><tr>{["", "Price", "Delta", "Gamma", "Vega", "Theta", "Rho"].map((h) => <th key={h} className="px-2 py-1 text-right first:text-left">{h}</th>)}</tr></thead>
+          <table className="w-full text-[12.5px]"><thead className="text-[12px] text-muted"><tr>{["", "Price", "Delta", "Gamma", "Vega", "Theta", "Rho"].map((h) => <th key={h} className="px-2 py-1 text-right first:text-left">{h}</th>)}</tr></thead>
             <tbody>{(["call", "put"] as const).map((k) => <tr key={k} className="border-t border-line-soft"><td className="px-2 py-1.5 capitalize text-ink">{k}</td>
               <td className="num px-2 text-right font-semibold text-accent">{money(r[k].price)}</td>
               {["delta", "gamma", "vega", "theta", "rho"].map((g) => <td key={g} className="num px-2 text-right">{num(r[k][g], 4)}</td>)}</tr>)}</tbody></table>
-          <p className="mt-2 text-[11px] text-faint">d1 = {num(r.d1, 4)} · d2 = {num(r.d2, 4)}</p>
+          <p className="mt-2 text-[12px] text-faint">d1 = {num(r.d1, 4)} · d2 = {num(r.d2, 4)}</p>
         </Card>
       )}
     </div>
@@ -247,19 +247,19 @@ function PortfolioTab() {
           <Card title="Efficient frontier" subtitle={`${opt.start} → ${opt.end} · annualized`} footer={`${opt.note} ${opt.risk_free_note}`}>
             <div className="h-[280px]"><ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-                <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" />
-                <XAxis type="number" dataKey="volatility" name="Volatility" tickFormatter={pct} tick={{ fill: "#94A3B8", fontSize: 11 }} domain={["auto", "auto"]} />
-                <YAxis type="number" dataKey="expected_return" name="Return" tickFormatter={pct} tick={{ fill: "#94A3B8", fontSize: 11 }} width={48} domain={["auto", "auto"]} />
+                <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" />
+                <XAxis type="number" dataKey="volatility" name="Volatility" tickFormatter={pct} tick={{ fill: "#A19E96", fontSize: 11 }} domain={["auto", "auto"]} />
+                <YAxis type="number" dataKey="expected_return" name="Return" tickFormatter={pct} tick={{ fill: "#A19E96", fontSize: 11 }} width={48} domain={["auto", "auto"]} />
                 <ZAxis range={[40, 40]} />
-                <Tooltip formatter={(v) => pct(Number(v))} contentStyle={{ background: "#111C2E", border: "1px solid #23324A", fontSize: 11 }} />
+                <Tooltip formatter={(v) => pct(Number(v))} contentStyle={{ background: "#1C1D21", border: "1px solid #33353B", fontSize: 11 }} />
                 <Scatter name="Frontier" data={opt.frontier} fill={PALETTE[0]} line={{ stroke: PALETTE[0] }} />
                 <Scatter name="Assets" data={opt.assets} fill={PALETTE[2]} />
               </ScatterChart>
             </ResponsiveContainer></div>
-            <p className="text-[10.5px] text-faint">Teal: frontier portfolios. Amber: individual assets ({opt.assets.map((a) => a.ticker).join(", ")}).</p>
+            <p className="text-[12px] text-faint">Teal: frontier portfolios. Amber: individual assets ({opt.assets.map((a) => a.ticker).join(", ")}).</p>
           </Card>
           <Card title="Portfolios" bodyClass="p-0">
-            <table className="w-full text-[12px]"><thead className="text-[10px] uppercase text-muted"><tr><th className="px-3 py-2 text-left">Weight</th>{portfolios.map(([l]) => <th key={l} className="px-3 text-right">{l}</th>)}</tr></thead>
+            <table className="w-full text-[12px]"><thead className="text-[12px] text-muted"><tr><th className="px-3 py-2 text-left">Weight</th>{portfolios.map(([l]) => <th key={l} className="px-3 text-right">{l}</th>)}</tr></thead>
               <tbody>
                 {opt.assets.map((a) => <tr key={a.ticker} className="border-t border-line-soft"><td className="px-3 py-1 text-ink">{a.ticker}</td>{portfolios.map(([l, p]) => <td key={l} className="num px-3 text-right">{p ? frac(p.weights[a.ticker], 1) : "—"}</td>)}</tr>)}
                 {([["Expected return", (p: Opt) => frac(p.expected_return, 1)], ["Volatility", (p: Opt) => frac(p.volatility, 1)], ["Sharpe", (p: Opt) => num(p.sharpe, 2)]] as const).map(([l, fn]) => (
@@ -295,7 +295,7 @@ export default function QuantLab() {
       {tab === "backtest" ? <BacktestTab /> : tab === "factors" ? <FactorTab /> : tab === "options" ? <OptionsTab /> : tab === "mc" ? <MonteCarloTab /> : <PortfolioTab />}
       <Card title="Earnings-sentiment research tools">
         <div className="grid gap-2 md:grid-cols-3">{MORE.map(([to, label, desc]) => (
-          <Link key={to} to={to} className="rounded-md border border-line-soft p-3 hover:border-accent/40"><div className="text-[12.5px] font-medium text-ink">{label}</div><div className="mt-0.5 text-[11.5px] text-muted">{desc}</div></Link>
+          <Link key={to} to={to} className="rounded-md border border-line-soft p-3 hover:border-accent/40"><div className="text-[12.5px] font-medium text-ink">{label}</div><div className="mt-0.5 text-[12px] text-muted">{desc}</div></Link>
         ))}</div>
       </Card>
       <Note>All results are historical and hypothetical. Past performance does not indicate future results; survivorship bias applies because tickers are chosen today.</Note>

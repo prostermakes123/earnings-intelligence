@@ -25,9 +25,9 @@ function AnalysisView({ a }: { a: Analysis }) {
   return (
     <Card title={`${a.form} filed ${a.filing.filing_date}${a.filing.report_date ? ` · period ${a.filing.report_date}` : ""}`}
       subtitle={`${a.label} Model ${a.model}. Sections extracted: ${Object.entries(a.sections_found).map(([k, v]) => `${k} (${num(v, 0)} chars)`).join(", ")}`}
-      action={<a href={a.document_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[11px] text-accent">Open filing <ExternalLink size={11} /></a>}>
+      action={<a href={a.document_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[12px] text-accent">Open filing <ExternalLink size={11} /></a>}>
       {(a.analysis.material_changes?.length ?? 0) > 0 && (
-        <div className="mb-3 rounded-md border border-amber-400/30 bg-amber-400/5 p-2.5 text-[12px]"><b className="text-amber-300">Material changes vs previous filing</b>
+        <div className="mb-3 rounded-md border border-warn/30 bg-warn/5 p-2.5 text-[12px]"><b className="text-warn">Material changes vs previous filing</b>
           <ul className="mt-1 list-disc pl-4 text-muted">{a.analysis.material_changes!.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
       )}
       <div className="grid gap-3 md:grid-cols-2">
@@ -35,8 +35,8 @@ function AnalysisView({ a }: { a: Analysis }) {
           <div key={k} className="rounded-md border border-line-soft bg-base/40 p-3">
             <div className="text-[12.5px] font-semibold text-ink">{label}</div>
             <p className="mt-1 text-[12px] leading-relaxed text-muted">{p.summary}</p>
-            {p.key_points?.length > 0 && <ul className="mt-1 list-disc pl-4 text-[11.5px] text-ink/85">{p.key_points.map((x, i) => <li key={i}>{x}</li>)}</ul>}
-            {p.sections_used?.length > 0 && <div className="mt-1 text-[10px] text-faint">From: {p.sections_used.join(", ")}</div>}
+            {p.key_points?.length > 0 && <ul className="mt-1 list-disc pl-4 text-[12px] text-ink/85">{p.key_points.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+            {p.sections_used?.length > 0 && <div className="mt-1 text-[12px] text-faint">From: {p.sections_used.join(", ")}</div>}
           </div>) : null; })}
       </div>
       {cmp && (
@@ -103,7 +103,7 @@ function CompanyTab() {
       )}
       {facts && facts.annual.length > 0 && (
         <Card title="Reported annual financials (XBRL, 10-K)" subtitle={facts.source} bodyClass="p-0">
-          <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[10px] uppercase text-muted"><tr>
+          <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead className="text-[12px] text-muted"><tr>
             {["FY", "Revenue", "Operating income", "Net income", "Op. cash flow", "CapEx", "Cash", "LT debt", "Diluted EPS"].map((h) => <th key={h} className="px-3 py-2 text-right first:text-left">{h}</th>)}</tr></thead>
             <tbody>{facts.annual.map((y) => <tr key={String(y.year)} className="border-t border-line-soft"><td className="px-3 py-1.5">{String(y.year)}</td>
               {["revenue", "operating_income", "net_income", "operating_cash_flow", "capital_expenditures", "cash", "long_term_debt"].map((k) => <td key={k} className="num px-3 text-right">{compact(y[k] as number | undefined, "$")}</td>)}

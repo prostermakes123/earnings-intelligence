@@ -98,7 +98,7 @@ export default function Notifications() {
             <button
               onClick={() => setType("all")}
               className={cn(
-                "rounded-md border px-2 py-1 text-[10.5px] transition-colors",
+                "rounded-md border px-2 py-1 text-[12px] transition-colors",
                 type === "all" ? "border-accent/35 bg-accent/10 text-ink" : "border-line text-muted hover:text-ink",
               )}
             >
@@ -109,7 +109,7 @@ export default function Notifications() {
                 key={item}
                 onClick={() => setType(item)}
                 className={cn(
-                  "rounded-md border px-2 py-1 text-[10.5px] transition-colors",
+                  "rounded-md border px-2 py-1 text-[12px] transition-colors",
                   type === item ? "border-accent/35 bg-accent/10 text-ink" : "border-line text-muted hover:text-ink",
                 )}
               >
@@ -150,7 +150,7 @@ export default function Notifications() {
                 <span
                   className={cn(
                     "mt-1 h-2 w-2 shrink-0 rounded-full",
-                    row.severity === "warning" ? "bg-neg" : row.severity === "success" ? "bg-pos" : "bg-sky-400",
+                    row.severity === "warning" ? "bg-neg" : row.severity === "success" ? "bg-pos" : "bg-info",
                   )}
                 />
                 <div className="min-w-0 flex-1">
@@ -159,26 +159,26 @@ export default function Notifications() {
                       {TYPE_LABELS[row.type] ?? row.type}
                     </Badge>
                     {!row.read && <Badge tone="accent">unread</Badge>}
-                    <span className="ml-auto text-[10px] text-faint">{fmtDateTime(row.created_at)}</span>
+                    <span className="ml-auto text-[12px] text-faint">{fmtDateTime(row.created_at)}</span>
                   </div>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-ink/90">{row.message}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-3">
                     {row.link && (
-                      <Link to={row.link} className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline">
+                      <Link to={row.link} className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline">
                         Open evidence <ExternalLink size={10} />
                       </Link>
                     )}
                     <button
                       onClick={() => markRead(row, !row.read)}
                       disabled={busy === row.id}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-ink disabled:opacity-50"
+                      className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-ink disabled:opacity-50"
                     >
                       <Check size={11} /> {row.read ? "Mark unread" : "Mark read"}
                     </button>
                     <button
                       onClick={() => remove(row)}
                       disabled={busy === row.id}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-neg disabled:opacity-50"
+                      className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-neg disabled:opacity-50"
                     >
                       <Trash2 size={11} /> Delete
                     </button>
@@ -188,7 +188,7 @@ export default function Notifications() {
             ))}
           </div>
         )}
-        <div className="border-t border-line-soft px-4 py-2.5 text-[10.5px] leading-relaxed text-faint">
+        <div className="border-t border-line-soft px-4 py-2.5 text-[12px] leading-relaxed text-faint">
           Notifications are generated from analyzed transcripts only. Demo transcripts produce demo alerts; they are
           labelled in the analysis view.
         </div>

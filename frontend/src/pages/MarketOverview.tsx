@@ -12,7 +12,7 @@ const RANGES = ["1mo", "3mo", "6mo", "1y", "5y"];
 function QuoteTable({ rows, yields, onPick, selected }: { rows: Quote[]; yields?: boolean; onPick?: (s: string) => void; selected?: string }) {
   return (
     <table className="w-full text-[12px]">
-      <thead className="text-[10px] uppercase tracking-wider text-muted">
+      <thead className="text-[12px] text-muted">
         <tr><th className="px-3 py-1.5 text-left">Name</th><th className="px-3 py-1.5 text-right">Last</th><th className="px-3 py-1.5 text-right">Change</th>
           <th className="hidden px-3 py-1.5 text-right md:table-cell">Day range</th><th className="hidden px-3 py-1.5 text-right lg:table-cell">52-week range</th></tr>
       </thead>
@@ -20,7 +20,7 @@ function QuoteTable({ rows, yields, onPick, selected }: { rows: Quote[]; yields?
         {rows.map((q) => (
           <tr key={q.symbol} onClick={onPick ? () => onPick(q.symbol) : undefined}
             className={cn("border-t border-line-soft row-hover", onPick && "cursor-pointer", selected === q.symbol && "bg-accent/[0.06]")}>
-            <td className="px-3 py-1.5"><span className="text-ink">{q.label}</span> <span className="num text-[10.5px] text-faint">{q.symbol}</span></td>
+            <td className="px-3 py-1.5"><span className="text-ink">{q.label}</span> <span className="num text-[12px] text-faint">{q.symbol}</span></td>
             {q.error || q.price == null ? <td colSpan={4} className="px-3 py-1.5 text-right text-faint">Unavailable</td> : <>
               <td className="num px-3 py-1.5 text-right text-ink">{num(q.price, 2)}{yields ? "%" : ""}</td>
               <td className="px-3 py-1.5 text-right">{yields ? <span className={cn("num", (q.change ?? 0) >= 0 ? "text-pos" : "text-neg")}>{q.change == null ? "—" : `${q.change >= 0 ? "+" : ""}${(q.change * 100).toFixed(0)} bp`}</span> : <Change value={q.change_pct} />}</td>
@@ -48,7 +48,7 @@ export default function MarketOverview() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Card title="Indices" bodyClass="p-0">{o.data ? <QuoteTable rows={o.data.indices} onPick={setSymbol} selected={symbol} /> : <div className="skeleton m-4 h-40 rounded" />}</Card>
         <Card title={`${label} chart`} subtitle="Daily closes" action={<div className="flex gap-1">{RANGES.map((r) => (
-          <button key={r} type="button" onClick={() => setRange(r)} className={cn("rounded border px-1.5 py-0.5 text-[10.5px]", r === range ? "border-accent text-ink" : "border-line text-muted")}>{r}</button>
+          <button key={r} type="button" onClick={() => setRange(r)} className={cn("rounded border px-1.5 py-0.5 text-[12px]", r === range ? "border-accent text-ink" : "border-line text-muted")}>{r}</button>
         ))}</div>}>
           {chart.error ? <ErrorBox message={chart.error} /> : <LineChartSimple data={chart.data?.prices ?? []} series={[{ key: "close", name: label }]} height={230} yFormat={(v) => num(v, 2)} />}
         </Card>

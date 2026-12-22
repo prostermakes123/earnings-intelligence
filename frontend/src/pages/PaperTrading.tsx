@@ -58,13 +58,14 @@ const P = "/paper-trading";
 const SIM = "Simulated paper trading. No real orders are sent and no real money is used. Fill prices are simulated from live quotes with spread, slippage and fees.";
 const when = (s: string | null | undefined) => (s ? new Date(s).toLocaleString() : "—");
 const pct = (v: number | null | undefined) => frac(v, 2);
+const STATE_LABEL: Record<State, string> = { RUNNING: "Running", PAUSED: "Paused", ERROR: "Error", STOPPED: "Stopped", STARTING: "Starting" };
 const STATE_TONE: Record<State, "positive" | "warning" | "negative" | "muted" | "info"> = { RUNNING: "positive", PAUSED: "warning", ERROR: "negative", STOPPED: "muted", STARTING: "info" };
 const STATUS_TONE: Record<string, "positive" | "negative" | "warning" | "muted" | "info"> = { FILLED: "positive", REJECTED: "negative", PENDING: "info",
   PARTIALLY_FILLED: "warning", CANCELLED: "muted", EXPIRED: "muted", submitted: "positive", rejected: "negative", hold: "muted" };
 
 const TABS = [
-  { value: "overview", label: "Overview" }, { value: "positions", label: "Open Positions" }, { value: "orders", label: "Orders" },
-  { value: "history", label: "Trade History" }, { value: "performance", label: "Strategy Performance" }, { value: "activity", label: "Agent Activity" },
+  { value: "overview", label: "Overview" }, { value: "positions", label: "Open positions" }, { value: "orders", label: "Orders" },
+  { value: "history", label: "Trade history" }, { value: "performance", label: "Strategy performance" }, { value: "activity", label: "Agent activity" },
   { value: "settings", label: "Settings" },
 ] as const;
 type TabKey = (typeof TABS)[number]["value"];
@@ -90,10 +91,10 @@ export default function PaperTrading() {
   const a = account.data;
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader eyebrow="Autonomous trading" title="AI Paper Trading Agent"
-        description="A rule-based agent with an AI reviewer and a deterministic risk engine trades a $100,000 virtual account. Every decision, fill and rejection is recorded."
+      <PageHeader title="Paper trading agent"
+        description="Rule-based strategies propose trades, an AI reviewer can veto them, and fixed risk limits have the final say. It trades a $100,000 virtual account, and every decision, fill and rejection is recorded."
         actions={a && <StateBadge agent={a.agent} />} />
-      <div className="rounded-md border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2 text-[12px] text-amber-200">{SIM}</div>
+      <p className="border-l-2 border-warn pl-3 text-[13px] text-warn">{SIM}</p>
       <ErrorBox message={account.error} />
       {a && <Controls a={a} onDone={bump} />}
       <div className="overflow-x-auto"><Tabs tabs={[...TABS]} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
@@ -111,8 +112,8 @@ export default function PaperTrading() {
 function StateBadge({ agent }: { agent: Agent }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Badge tone={STATE_TONE[agent.state]} dot>{agent.state}</Badge>
-      {agent.emergency_stop && <Badge tone="negative">EMERGENCY STOP</Badge>}
+      <Badge tone={STATE_TONE[agent.state]} dot>{STATE_LABEL[agent.state]}</Badge>
+      {agent.emergency_stop && <Badge tone="negative">Emergency stop on</Badge>}
       <Badge tone={agent.market.trading_window ? "positive" : "muted"}>{agent.market.trading_window ? "Trading window open" : `Market: ${agent.market.reason}`}</Badge>
     </div>
   );
@@ -135,8 +136,8 @@ function Controls({ a, onDone }: { a: Account; onDone: () => void }) {
         <Button size="sm" loading={busy} disabled={s === "STOPPED" || a.agent.cycle_running} onClick={() => act("cycle")}><RefreshCw size={12} /> Run cycle now</Button>
         <Button size="sm" variant="danger" loading={busy} onClick={() => act("emergency-stop", "EMERGENCY STOP: cancel every open order, including stop-losses, and halt all agent activity?")}>
           <OctagonX size={12} /> Emergency stop</Button>
-        <span className="ml-auto text-[11px] text-faint">
-          {a.agent.market.time_et} · last cycle {when(a.agent.last_cycle_at)} · scans every {a.agent.scan_interval_minutes} min{a.agent.cycle_running ? " · cycle running…" : ""}
+        <span className="ml-auto text-[12px] text-faint">
+          {a.agent.cycle_running ? "Cycle running. " : ""}Last cycle {when(a.agent.last_cycle_at)}, scans every {a.agent.scan_interval_minutes} min. Now {a.agent.market.time_et}.
         </span>
       </div>
       <div className="mt-2 space-y-1"><ErrorBox message={error} /><ErrorBox message={a.agent.last_error && `Last error: ${a.agent.last_error}`} /></div>
@@ -154,24 +155,43 @@ function Overview({ a, v }: { a: Account; v: number }) {
   const perf = usePoll<Perf>(`${P}/performance`, v, 60000);
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 panel p-4 md:grid-cols-4 xl:grid-cols-8">
-        <Metric label="Equity" value={money(a.equity)} sub={<Change value={a.total_return} />} />
-        <Metric label="Cash" value={money(a.cash)} />
-        <Metric label="Positions value" value={money(a.positions_value)} sub={`${a.open_positions} open`} />
-        <Metric label="Today" value={<span className={tone(a.daily_pl)}>{money(a.daily_pl)}</span>} sub={<Change value={a.daily_return} />} />
-        <Metric label="Unrealized P/L" value={<span className={tone(a.unrealized_pl)}>{money(a.unrealized_pl)}</span>} />
-        <Metric label="Realized P/L" value={<span className={tone(a.realized_pl)}>{money(a.realized_pl)}</span>} />
-        <Metric label="Fees and commissions" value={money(a.fees_paid)} />
-        <Metric label="Room under limits" value={money(a.deployable_under_limits)} sub={`Invested ${pct(a.concentration.invested)}`} />
-      </div>
+      <section className="panel grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
+        <div className="p-5">
+          <h2 className="text-[14px] font-semibold text-ink">Account equity</h2>
+          <div className="animate-figure mt-1 flex flex-wrap items-baseline gap-x-4">
+            <span className="figure text-[52px] leading-none text-ink md:text-[64px]">{money(a.equity)}</span>
+            <span className={cn("figure text-[26px] leading-none", tone(a.total_return))}>{frac(a.total_return, 2, true)}</span>
+          </div>
+          <p className="mt-2 text-[13px] text-muted">
+            Since the account opened with {money(a.starting_balance, 0)}. Today <span className={cn("num font-medium", tone(a.daily_pl))}>{money(a.daily_pl)}</span> (<Change value={a.daily_return} />).
+          </p>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-6 border-t border-line-soft bg-surface/60 px-5 py-3 lg:border-l lg:border-t-0">
+          {([
+            ["Cash", money(a.cash), null],
+            ["Positions", money(a.positions_value), `${a.open_positions} open`],
+            ["Unrealized P/L", money(a.unrealized_pl), a.unrealized_pl],
+            ["Realized P/L", money(a.realized_pl), a.realized_pl],
+            ["Fees paid", money(a.fees_paid), null],
+            ["Room under limits", money(a.deployable_under_limits), `${pct(a.concentration.invested)} invested`],
+          ] as [string, string, number | string | null][]).map(([label, value, extra]) => (
+            <div key={label} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2">
+              <dt className="text-[13px] text-muted">{label}</dt>
+              <dd className={cn("num text-right text-[14px] font-medium", typeof extra === "number" ? tone(extra) : "text-ink")}>
+                {value}{typeof extra === "string" && <span className="block text-[12px] font-normal text-faint">{extra}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Equity vs benchmarks" subtitle={`Since ${when(a.created_at)}, benchmarks scaled to the same starting balance`} className="xl:col-span-2">
           {perf.data ? <EquityChart p={perf.data} /> : <Unavailable>Loading…</Unavailable>}
         </Card>
-        <Card title="Allocation" subtitle={`Largest position ${pct(a.concentration.largest)} · top 3 ${pct(a.concentration.top3)}`}
+        <Card title="Allocation" subtitle={a.open_positions ? `Largest position ${pct(a.concentration.largest)} of equity, top three ${pct(a.concentration.top3)}` : "No open positions"}
           footer={a.reconciliation.ok ? "Accounting reconciled: cash and realized P/L match the trade ledger." : undefined}>
           {!a.reconciliation.ok && <ErrorBox message={`Reconciliation mismatch: cash ${a.reconciliation.cash} vs ledger ${a.reconciliation.expected_cash}`} />}
-          {!a.priced && <p className="mb-2 text-[11.5px] text-amber-300">Some positions have no live price yet; values use the entry price.</p>}
+          {!a.priced && <p className="mb-2 text-[12px] text-warn">Some positions have no live price yet; values use the entry price.</p>}
           {a.sector_exposure.length ? a.sector_exposure.map((s) => (
             <div key={s.sector} className="mb-2 text-[12px]">
               <div className="flex justify-between"><span className="text-ink">{s.sector}</span><span className="num text-muted">{money(s.value, 0)} · {pct(s.weight)}</span></div>
@@ -181,7 +201,7 @@ function Overview({ a, v }: { a: Account; v: number }) {
         </Card>
       </div>
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="Latest decisions" subtitle="Including rejected candidates and the reason" className="xl:col-span-2" bodyClass="p-0">
+        <Card title="Latest decisions" subtitle="Every candidate, including the ones rejected and why" className="xl:col-span-2" bodyClass="p-0">
           <DecisionList rows={decisions.data?.decisions ?? []} />
         </Card>
         <Card title="Risk events" bodyClass="p-0"><RiskList rows={risk.data?.events ?? []} /></Card>
@@ -215,7 +235,7 @@ function DecisionList({ rows }: { rows: Decision[] }) {
             <Badge tone={STATUS_TONE[d.outcome] ?? "muted"}>{d.outcome}</Badge>
             <span className="text-muted">{d.strategy}</span>
             <span className="min-w-0 flex-1 truncate text-faint">{d.rejection_reason ?? d.rationale}</span>
-            <span className="text-[11px] text-faint">{when(d.ts)}</span>
+            <span className="text-[12px] text-faint">{when(d.ts)}</span>
           </button>
           {open === d.id && <DecisionDetail d={d} />}
         </div>
@@ -241,7 +261,7 @@ function DecisionDetail({ d }: { d: Decision }) {
             {d.ai.news_assessment && <p className="mt-1 text-faint">News: {d.ai.news_assessment}</p>}
             {!!d.ai.key_risks?.length && <p className="mt-1 text-faint">Risks: {d.ai.key_risks.join("; ")}</p>}
           </div>
-        ) : <p className="text-amber-300">AI review unavailable: {d.ai.error}</p>)}
+        ) : <p className="text-warn">AI review unavailable: {d.ai.error}</p>)}
       </div>
       <div>
         <div className="label mb-1">Risk checks</div>
@@ -262,7 +282,7 @@ function RiskList({ rows }: { rows: RiskEvent[] }) {
   return <div>{rows.map((r) => (
     <div key={r.id} className="border-b border-line-soft px-4 py-2 text-[12px] last:border-0">
       <div className="flex items-center gap-2"><Badge tone={r.severity === "critical" ? "negative" : r.severity === "warning" ? "warning" : "muted"}>{r.kind.replace(/_/g, " ")}</Badge>
-        {r.ticker && <b className="text-ink">{r.ticker}</b>}<span className="ml-auto text-[11px] text-faint">{when(r.ts)}</span></div>
+        {r.ticker && <b className="text-ink">{r.ticker}</b>}<span className="ml-auto text-[12px] text-faint">{when(r.ts)}</span></div>
       <p className="mt-1 text-muted">{r.message}</p>
     </div>
   ))}</div>;
@@ -363,7 +383,7 @@ function History({ v }: { v: number }) {
         </div>
       </Card>
       <Card title="Executed trades" subtitle="One row per simulated fill. Records are permanent and are kept when the account is reset." bodyClass="p-0"
-        action={<a className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] text-muted hover:text-ink" href={`/api${P}/trades?${qs}&limit=20000&format=csv`}><Download size={12} /> CSV</a>}>
+        action={<a className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[12px] text-muted hover:text-ink" href={`/api${P}/trades?${qs}&limit=20000&format=csv`}><Download size={12} /> CSV</a>}>
         <ErrorBox message={r.error} />
         <DataTable rows={r.data?.trades ?? []} columns={cols} rowKey={(t) => t.trade_id} storageKey="paper.trades" searchText={(t) => `${t.ticker} ${t.company} ${t.reasoning}`}
           empty="No trades match" maxHeight={520} />
@@ -413,7 +433,7 @@ function Performance({ v, onDone }: { v: number; onDone: () => void }) {
           footer={s.data?.weight_policy}>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
-              <thead><tr className="border-b border-line text-left text-[10px] uppercase tracking-[0.08em] text-muted">
+              <thead><tr className="border-b border-line text-left text-[12px] text-muted">
                 {["Strategy", "Weight", "Open", "Live trades", "Live win rate", "Live P/L", "Live PF", "Hist. trades", "Hist. win rate", "Hist. expectancy", "In-sample exp.", "Out-of-sample exp."].map((h) =>
                   <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody>{p.strategies.map((x) => {
@@ -423,7 +443,7 @@ function Performance({ v, onDone }: { v: number; onDone: () => void }) {
                     <td className="px-3 py-1.5"><span className={x.enabled ? "text-ink" : "text-faint line-through"}>{x.name}</span></td>
                     <td className="num px-3">{num(x.weight)}</td>
                     <td className="num px-3">{x.open_positions}</td>
-                    <td className="num px-3">{x.live.trades}{x.live.trades > 0 && !x.live.sufficient_sample && <span className="text-amber-300" title="Fewer than 30 trades: not statistically meaningful"> *</span>}</td>
+                    <td className="num px-3">{x.live.trades}{x.live.trades > 0 && !x.live.sufficient_sample && <span className="text-warn" title="Fewer than 30 trades: not statistically meaningful"> *</span>}</td>
                     <td className="num px-3">{pct(x.live.win_rate)}</td>
                     <td className={cn("num px-3", tone(x.live.total_pnl))}>{money(x.live.total_pnl)}</td>
                     <td className="num px-3">{num(x.live.profit_factor)}</td>
@@ -455,11 +475,11 @@ function Drawdown({ rows }: { rows: { ts: string; drawdown: number }[] }) {
     <div style={{ height: 260 }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="#1B2940" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey="ts" tick={{ fill: "#94A3B8", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={50} />
-          <YAxis tick={{ fill: "#94A3B8", fontSize: 11 }} axisLine={false} tickLine={false} width={56} tickFormatter={(x) => frac(Number(x), 1)} />
+          <CartesianGrid stroke="#2A2C31" strokeDasharray="3 4" vertical={false} />
+          <XAxis dataKey="ts" tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={50} />
+          <YAxis tick={{ fill: "#A19E96", fontSize: 11 }} axisLine={false} tickLine={false} width={56} tickFormatter={(x) => frac(Number(x), 1)} />
           <Tooltip content={<ChartTooltip formatter={(x: number) => frac(Number(x), 2)} />} />
-          <Area dataKey="dd" name="Drawdown" stroke="#F43F5E" fill="#F43F5E" fillOpacity={0.15} isAnimationActive={false} />
+          <Area dataKey="dd" name="Drawdown" stroke="#E5484D" fill="#E5484D" fillOpacity={0.15} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -481,8 +501,8 @@ function Activity({ v }: { v: number }) {
         <div className="max-h-[640px] overflow-y-auto">
           {(r.data?.events ?? []).map((e) => (
             <div key={e.id} className="flex gap-3 border-b border-line-soft px-4 py-1.5 text-[12px] last:border-0">
-              <span className="num shrink-0 text-[11px] text-faint">{when(e.ts)}</span>
-              <span className={cn("w-20 shrink-0 text-[11px] uppercase", e.level === "error" || e.level === "critical" ? "text-neg" : e.level === "warning" ? "text-amber-300" : "text-accent/80")}>{e.category}</span>
+              <span className="num shrink-0 text-[12px] text-faint">{when(e.ts)}</span>
+              <span className={cn("w-20 shrink-0 text-[12px]", e.level === "error" || e.level === "critical" ? "text-neg" : e.level === "warning" ? "text-warn" : "text-accent/80")}>{e.category}</span>
               <span className="min-w-0 text-muted">{e.ticker && <b className="mr-1 text-ink">{e.ticker}</b>}{e.message}</span>
             </div>
           ))}
@@ -570,7 +590,7 @@ function StrategyRow({ s, onSaved }: { s: Strategy; onSaved: () => void }) {
         <Badge tone="muted">weight {num(s.weight)}</Badge>
         {!s.backtestable && <Badge tone="info">live only</Badge>}
       </div>
-      <p className="mt-1 text-[11.5px] text-muted">{s.description}</p>
+      <p className="mt-1 text-[12px] text-muted">{s.description}</p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         {Object.keys(s.default_params).map((k) => (
           <Field key={k} label={k.replace(/_/g, " ")} hint={`default ${s.default_params[k]}`} className="w-36">
@@ -594,12 +614,12 @@ function ResetCard({ a, accounts, onDone }: { a: Account | null; accounts: { id:
         <Field label='Type "RESET" to confirm' className="w-56"><Input value={text} onChange={(e) => setText(e.target.value)} aria-label="Reset confirmation" /></Field>
         <Button variant="danger" size="sm" loading={busy} disabled={text !== "RESET" || !stopped}
           onClick={() => void run(async () => { await api.post(`${P}/reset`, { confirm: text }); setText(""); onDone(); })}><RotateCcw size={12} /> Reset account</Button>
-        {!stopped && <span className="text-[11.5px] text-muted">Stop the agent first.</span>}
+        {!stopped && <span className="text-[12px] text-muted">Stop the agent first.</span>}
       </div>
       <div className="mt-2"><ErrorBox message={error} /></div>
       {accounts.length > 0 && (
         <table className="mt-3 w-full text-[12px]">
-          <thead><tr className="text-left text-[10px] uppercase tracking-[0.08em] text-muted">{["Account", "Status", "Opened", "Archived", "Cash", "Realized P/L", "Fills"].map((h) => <th key={h} className="py-1 pr-3 font-medium">{h}</th>)}</tr></thead>
+          <thead><tr className="text-left text-[12px] text-muted">{["Account", "Status", "Opened", "Archived", "Cash", "Realized P/L", "Fills"].map((h) => <th key={h} className="py-1 pr-3 font-medium">{h}</th>)}</tr></thead>
           <tbody>{accounts.map((x) => (
             <tr key={x.id} className="border-t border-line-soft"><td className="py-1 pr-3">#{x.id}</td><td className="pr-3">{x.status}</td><td className="pr-3">{when(x.created_at)}</td>
               <td className="pr-3">{when(x.archived_at)}</td><td className="num pr-3">{money(x.cash)}</td><td className={cn("num pr-3", tone(x.realized_pl))}>{money(x.realized_pl)}</td><td className="num">{x.trades}</td></tr>
