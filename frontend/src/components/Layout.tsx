@@ -25,6 +25,7 @@ import { api } from "../lib/api";
 import { useDebounced } from "../lib/hooks";
 import type { CompanyRow } from "../lib/types";
 import { cn } from "../lib/format";
+import { CommandPalette, type Command } from "./CommandPalette";
 
 const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; also?: string[] }[] }[] = [
   { label: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard, end: true }] },
@@ -58,6 +59,14 @@ const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typ
       { to: "/settings", label: "Settings", icon: SettingsIcon },
     ],
   },
+];
+
+const COMMANDS: Command[] = [
+  ...NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ label: i.label, to: i.to, group: g.label || "Home" }))),
+  { label: "Upcoming earnings", to: "/future", group: "Earnings" },
+  { label: "Earnings archive", to: "/historical", group: "Earnings" },
+  { label: "Compare earnings", to: "/earnings/compare", group: "Earnings" },
+  { label: "Notifications", to: "/notifications", group: "Your setup" },
 ];
 
 function Logo() {
@@ -231,6 +240,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <div className="flex items-center justify-between border-t border-line-soft px-5 py-3 text-[12px] text-faint">
+        <span><kbd className="rounded border border-line px-1">Ctrl</kbd> <kbd className="rounded border border-line px-1">K</kbd> to jump</span>
         <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-muted">API docs</a>
       </div>
     </div>
@@ -271,6 +281,7 @@ export function Layout() {
       </a>
       {/* Polite announcements for action results; see lib/announce.ts. */}
       <div id="live-region" aria-live="polite" className="sr-only" />
+      <CommandPalette commands={COMMANDS} />
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[224px] border-r border-line-soft bg-surface lg:block">
         <SidebarContent />
       </aside>
