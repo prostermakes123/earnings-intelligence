@@ -271,6 +271,24 @@ def test_ai_invalid_or_unavailable_blocks_entry():
         assert not r["approved"] and any(c["check"] == "ai_review" and not c["passed"] for c in r["checks"])
 
 
+def test_ai_review_tries_light_model_first_then_falls_back(monkeypatch):
+    from app.routers import news
+    tried = []
+
+    async def gemini(client, prompt, model):
+        tried.append(model)
+        if model == news.GEMINI_ARTICLE_MODEL:
+            raise RuntimeError("429 quota")
+        return {"verdict": "support", "confidence": 0.7, "summary": "s", "news_assessment": "n", "key_risks": [], "catalysts": [], "facts_used": []}
+
+    monkeypatch.setattr(news, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(news, "gemini", gemini)
+    monkeypatch.setattr(news, "gemini_paused", lambda model: False)
+    monkeypatch.setattr(ai_analyst, "PAPER_AI_MODEL", "")
+    out = ai_analyst.review({"ticker": "TEST"})
+    assert tried[0] == news.GEMINI_ARTICLE_MODEL and tried[1] == news.GEMINI_MODEL
+    assert out["valid"] and out["model"] == news.GEMINI_MODEL
+
 # ------------------------------------------------------------------ deterministic simulations (synthetic data)
 
 def synthetic_bars(n=320, start=100.0, drift=0.0, end=date(2026, 12, 18), volume=5e6):

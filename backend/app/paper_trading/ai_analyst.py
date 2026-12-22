@@ -6,7 +6,8 @@ import asyncio
 import json
 import os
 
-PAPER_AI_MODEL = os.getenv("PAPER_AI_MODEL", "")  # empty: use GEMINI_MODEL, then GEMINI_ARTICLE_MODEL
+# Reviews are short JSON answers, so the light model goes first (faster, separate quota); the main model is the fallback.
+PAPER_AI_MODEL = os.getenv("PAPER_AI_MODEL", "")  # empty: GEMINI_ARTICLE_MODEL, then GEMINI_MODEL
 VERDICTS = {"support", "oppose", "neutral"}
 
 PROMPT = """You are the research analyst for a SIMULATED (paper) trading agent. A deterministic strategy proposes the
@@ -53,9 +54,10 @@ def validate(raw) -> dict:
 def review(context: dict) -> dict:
     """Blocking call (runs inside the engine thread). Never raises: failures come back as valid=False."""
     from ..ai import AINotConfigured, ask_json
+    from ..routers.news import GEMINI_ARTICLE_MODEL
     prompt = PROMPT + "\n\nDATA:\n" + json.dumps(context, default=str)[:30000]
     try:
-        raw, model = asyncio.run(ask_json(prompt, (PAPER_AI_MODEL,) if PAPER_AI_MODEL else ()))
+        raw, model = asyncio.run(ask_json(prompt, (PAPER_AI_MODEL or GEMINI_ARTICLE_MODEL,)))
     except AINotConfigured as exc:
         return {"valid": False, "error": str(exc)}
     except Exception as exc:
