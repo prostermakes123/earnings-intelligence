@@ -184,7 +184,7 @@ async def digest(category: str | None = None, session: Session = Depends(get_db)
         raise HTTPException(404, "No articles from the last two days to summarize")
     listing = "\n".join(f"[{i + 1}] {r.source} ({r.published_at:%Y-%m-%d %H:%M}Z): {r.headline} :: {r.summary[:300]}" for i, r in enumerate(rows))
     prompt = ("Summarize these financial news items for an investor. Use only what they say; attribute claims to outlets; no invented numbers. "
-              'Return JSON {"summary": str, "themes": [{"theme": str, "detail": str, "items": [int]}], "watch_next": [str]}\n\n' + listing)
+              'Return JSON {"summary": str, "themes": [{"theme": str, "detail": str, "tone": "positive"|"negative"|"mixed", "items": [int]}], "watch_next": [str]}\n\n' + listing)
     try:
         result, model = await ask_json(prompt)
     except AINotConfigured as exc:
