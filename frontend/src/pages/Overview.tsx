@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Settings2 } from "lucide-react";
 import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
 import { Button, PageHeader } from "../components/ui";
-import { Card, Change, ErrorBox, LineChartSimple, Metric, Note, Unavailable, frac, money, num, useStored } from "../components/fi";
+import { Card, Change, ErrorBox, LineChartSimple, Metric, Unavailable, frac, money, num, useStored } from "../components/fi";
 
 interface Quote { symbol: string; label: string; name?: string; price: number | null; change: number | null; change_pct: number | null; as_of?: string | null; error?: string }
 const WIDGETS = [
@@ -208,9 +208,8 @@ export default function Overview() {
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-2">
-        {ids.filter((id) => !hidden.includes(id)).map((id) => <div key={id} className={cn("min-w-0", id === "market" && "xl:col-span-2")}>{render[id]}</div>)}
+        {ids.filter((id) => !hidden.includes(id)).map((id) => <div key={id} className={cn("min-w-0 [&>*]:h-full", (id === "market" || id === "macro") && "xl:col-span-2")}>{render[id]}</div>)}
       </div>
-      <Note>Figures come from the linked providers and your own records; anything that could not be retrieved is shown as unavailable. Research tooling, not investment advice.</Note>
     </div>
   );
 }

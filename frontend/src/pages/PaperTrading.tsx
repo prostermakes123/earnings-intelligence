@@ -223,9 +223,11 @@ function EquityChart({ p }: { p: Perf }) {
     for (const b of p.benchmarks) for (const c of b.curve ?? []) { const r = map.get(c.date); if (r) r[b.symbol] = c.value; }
     return [...map.values()];
   }, [p]);
-  if (rows.length < 2) return <Unavailable>The equity curve starts after the first full trading day. Equity now {money(p.equity)}.</Unavailable>;
-  return <LineChartSimple data={rows} yFormat={(x) => money(x, 0)} series={[{ key: "equity", name: "Paper account", color: up ? "#00C805" : "#FF5000" },
-    ...p.benchmarks.filter((b) => b.curve?.length).map((b) => ({ key: b.symbol, name: b.label, dashed: true }))]} />;
+  // A comparison over a handful of days reads as a trend that isn't there.
+  if (rows.length < 5) return <Unavailable>Not enough history yet: the comparison appears after five trading days ({rows.length} so far). Equity now {money(p.equity)}.</Unavailable>;
+  const greys = ["#9BA0A6", "#6E7378", "#C4C8CC", "#555A5F"];
+  return <LineChartSimple data={rows} yFormat={(x) => money(x, 0)} series={[{ key: "equity", name: "Paper account", color: up ? "#00C805" : "#FF5000", width: 2.4 },
+    ...p.benchmarks.filter((b) => b.curve?.length).map((b, i) => ({ key: b.symbol, name: b.label, dashed: true, color: greys[i % greys.length], width: 1.2 }))]} />;
 }
 
 function DecisionList({ rows }: { rows: Decision[] }) {
@@ -253,7 +255,7 @@ function DecisionList({ rows }: { rows: Decision[] }) {
 function DecisionDetail({ d }: { d: Decision }) {
   const ind = d.indicators ?? {};
   return (
-    <div className="mt-2 grid gap-3 rounded-md border border-line-soft bg-base/40 p-3 text-[12px] md:grid-cols-2">
+    <div className="mt-2 grid gap-3 rounded-md bg-white/[0.025] p-3 text-[12px] md:grid-cols-2">
       <div className="space-y-1.5">
         <p className="text-ink">{d.rationale}</p>
         {d.rejection_reason && <p className="text-neg">Rejected: {d.rejection_reason}</p>}
@@ -430,7 +432,7 @@ function Performance({ v, onDone }: { v: number; onDone: () => void }) {
           <Metric label="Total fills" value={String(p.trading.fills)} />
           {p.benchmarks.map((b) => <Metric key={b.symbol} label={b.label} value={b.error ? "—" : <Change value={b.total_return} />} sub="same period" />)}
         </div>
-        {p.notes.length > 0 && <div className="space-y-1 rounded-md border border-line px-3 py-2">{p.notes.map((n) => <Note key={n}>{n}</Note>)}</div>}
+        {p.notes.length > 0 && <div className="space-y-1">{p.notes.map((n) => <Note key={n}>{n}</Note>)}</div>}
         <div className="grid gap-4 xl:grid-cols-2">
           <Card title="Equity vs benchmarks"><EquityChart p={p} /></Card>
           <Card title="Drawdown">{p.drawdown_curve.length > 1 ? <Drawdown rows={p.drawdown_curve} /> : <Unavailable>Not enough history yet.</Unavailable>}</Card>
@@ -590,7 +592,7 @@ function StrategyRow({ s, onSaved }: { s: Strategy; onSaved: () => void }) {
   const { busy, error, run } = useAction();
   const post = (body: object) => void run(async () => { await api.post(`${P}/strategies/${s.key}`, body); onSaved(); });
   return (
-    <div className="rounded-md border border-line-soft p-3">
+    <div className="border-t border-line-soft pt-3 first:border-0 first:pt-0">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-[13px] text-ink"><input type="checkbox" checked={s.enabled} onChange={(e) => post({ enabled: e.target.checked })} /> {s.name}</label>
         <Badge tone="muted">weight {num(s.weight)}</Badge>

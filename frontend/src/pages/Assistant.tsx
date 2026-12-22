@@ -84,7 +84,7 @@ export default function Assistant() {
               aria-label="Research question" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(question); } }} />
             <Button variant="primary" type="submit" loading={busy} disabled={question.trim().length < 3} className="self-end"><Send size={13} /> Ask</Button>
           </form>
-          <Note>The assistant does not give personal investment advice and only cites figures present in the retrieved data. Missing data is stated as missing.</Note>
+          <Note>The assistant only cites figures present in the retrieved data; anything missing is stated as missing.</Note>
         </div>
       </div>
     </div>
