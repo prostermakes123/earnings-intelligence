@@ -1,0 +1,16 @@
+# systemd unit: runs the backend (and its paper-trading agent loop) 24/7 and restarts it if it crashes or the VM reboots.
+# Binds to 127.0.0.1 only (run.py default): nothing is exposed to the internet; view it through an SSH tunnel.
+[Unit]
+Description=Finance Intelligence backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/earnings-intelligence/backend
+ExecStart=/home/ubuntu/earnings-intelligence/backend/.venv/bin/python run.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
