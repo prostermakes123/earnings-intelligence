@@ -10,7 +10,6 @@ import {
   CalendarClock,
   FileText,
   FlaskConical,
-  Home,
   Globe2,
   Landmark,
   LayoutDashboard,
@@ -141,7 +140,7 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
   }, []);
 
   function openTicker(symbol: string, name?: string) {
-    navigate(`/stock/${encodeURIComponent(symbol.toUpperCase())}`, { state: { name } });
+    navigate(`/stock/${encodeURIComponent(symbol.toUpperCase())}`, { state: { name, newTab: true } });
     setOpen(false);
     setQuery("");
     inputRef.current?.blur();
@@ -216,36 +215,107 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 const STOCK_RE = /^\/stock\/([A-Za-z.\-]{1,10})\/?$/;
-const readTabs = (): string[] => { try { return JSON.parse(localStorage.getItem("fi.tabs") ?? "[]"); } catch { return []; } };
+const stockOf = (path: string) => path.match(STOCK_RE)?.[1].toUpperCase() ?? null;
+// Tabs are page paths ("/screener", "/stock/CRWV"). Older saves held bare tickers; convert them.
+const readTabs = (): string[] => {
+  try {
+    const saved = localStorage.getItem("fi.tabs2");
+    if (saved) return JSON.parse(saved);
+    return (JSON.parse(localStorage.getItem("fi.tabs") ?? "[]") as string[]).map((t) => `/stock/${t}`);
+  } catch { return []; }
+};
+const pageOf = (path: string) => {
+  const pathname = path.split("?")[0];
+  const cmd = COMMANDS.filter((c) => (c.to === "/" ? pathname === "/" : pathname.startsWith(c.to))).sort((a, b) => b.to.length - a.to.length)[0];
+  const icon = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.to === cmd?.to)?.icon ?? LayoutDashboard;
+  return { label: cmd?.label ?? pathname, icon };
+};
 
-/** Browser-style tab strip: the page you came from, then one tab per open company. */
-function CompanyTabs({ tabs, names, active, home, onClose }: { tabs: string[]; names: Record<string, string>; active: string | null; home: string; onClose: (t: string) => void }) {
-  const homeLabel = [...COMMANDS].filter((c) => c.to === "/" ? home === "/" : home.startsWith(c.to)).sort((a, b) => b.to.length - a.to.length)[0]?.label ?? "Back";
-  const tab = "group flex h-9 shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3 text-[12.5px] transition-colors";
+/** "+" menu: open a section or any US company in a new tab. Sections filter as you type; companies come from the all-US symbol search. */
+function NewTabMenu({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<SymbolHit[]>([]);
+  const [active, setActive] = useState(0);
+  const dq = useDebounced(q.trim(), 250);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let alive = true;
+    searchSymbols(dq).then((h) => alive && setHits(h.slice(0, 6))).catch(() => alive && setHits([]));
+    return () => { alive = false; };
+  }, [dq]);
+  useEffect(() => {
+    const out = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    document.addEventListener("mousedown", out);
+    return () => document.removeEventListener("mousedown", out);
+  }, [onClose]);
+  const needle = q.trim().toLowerCase();
+  const sections = COMMANDS.filter((c) => !needle || c.label.toLowerCase().includes(needle));
+  const items = [
+    ...sections.map((c) => ({ key: c.to, to: c.to, label: c.label, hint: c.group, name: undefined as string | undefined })),
+    ...(dq ? hits.map((h) => ({ key: `s-${h.symbol}`, to: `/stock/${h.symbol}`, label: h.symbol, hint: h.name, name: h.name })) : []),
+  ];
+  useEffect(() => setActive(0), [needle, hits]);
+  const open = (i: number) => { const it = items[i]; if (!it) return; navigate(it.to, { state: { newTab: true, name: it.name } }); onClose(); };
   return (
-    <nav aria-label="Open companies" className="flex items-end gap-1 overflow-x-auto px-4 pt-1.5 [scrollbar-width:none] md:px-6">
-      <Link to={home} aria-current={!active ? "page" : undefined} className={cn(tab, !active ? "border-line bg-base text-ink" : "border-transparent text-muted hover:bg-white/[0.04] hover:text-ink")}>
-        <Home size={13} /> {homeLabel}
-      </Link>
-      {tabs.map((t) => (
-        <div key={t} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(t); } }}
-          className={cn(tab, "w-[190px] pr-1.5", t === active ? "border-line bg-base text-ink" : "border-transparent text-muted hover:bg-white/[0.04] hover:text-ink")}>
-          <Link to={`/stock/${t}`} aria-current={t === active ? "page" : undefined} title={names[t] ? `${t} · ${names[t]}` : t} className="flex min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline">
-            <span className="num font-semibold">{t}</span>
-            {names[t] && <span className="truncate text-faint">{names[t]}</span>}
-          </Link>
-          <button type="button" onClick={() => onClose(t)} aria-label={`Close ${t}`}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-faint hover:bg-white/[0.08] hover:text-ink">
-            <X size={12} />
-          </button>
-        </div>
-      ))}
-      <button type="button" aria-label="Open another company"
-        onClick={() => [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Search companies"]')].find((el) => el.offsetParent)?.focus()}
+    <div ref={ref} className="absolute right-0 top-10 z-50 w-80 rounded-lg border border-line bg-raised p-2 shadow-2xl">
+      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a section or company" aria-label="Open in a new tab"
+        role="combobox" aria-expanded aria-controls="newtab-list" aria-activedescendant={items[active] ? `newtab-${active}` : undefined} autoComplete="off"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, items.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+          else if (e.key === "Enter") { e.preventDefault(); open(active); }
+          else if (e.key === "Escape") onClose();
+        }}
+        className="h-9 w-full rounded-md border border-line bg-surface px-3 text-[13px] text-ink placeholder:text-faint focus-ring" />
+      <ul id="newtab-list" role="listbox" aria-label="Sections and companies" className="mt-1 max-h-80 overflow-y-auto">
+        {items.map((it, i) => (
+          <li key={it.key} id={`newtab-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); open(i); }}
+            className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[13px]", i === active && "bg-white/[0.06]",
+              i === sections.length && i > 0 && "mt-1 border-t border-line-soft pt-2")}>
+            <span className={cn("shrink-0", it.name ? "num font-semibold text-ink" : "text-ink")}>{it.label}</span>
+            <span className="truncate text-[12px] text-faint">{it.hint}</span>
+          </li>
+        ))}
+        {dq && !hits.length && <li className="px-2 py-1.5 text-[12px] text-faint">No US-listed company matches “{q.trim()}”.</li>}
+      </ul>
+    </div>
+  );
+}
+
+/** Browser-style tab strip. Every tab is a page; the sidebar navigates the current tab, "+" opens a new one. */
+function AppTabs({ tabs, current, names, onClose }: { tabs: string[]; current: string; names: Record<string, string>; onClose: (path: string) => void }) {
+  const [menu, setMenu] = useState(false);
+  const tab = "group flex h-9 w-[190px] shrink-0 items-center gap-2 rounded-t-lg border border-b-0 pl-3 pr-1.5 text-[12.5px] transition-colors";
+  return (
+    <div className="relative flex items-end gap-1 px-4 pt-1.5 md:px-6">
+      <nav aria-label="Open tabs" className="flex min-w-0 items-end gap-1 overflow-x-auto [scrollbar-width:none]">
+        {tabs.map((path) => {
+          const t = stockOf(path), { label, icon: Icon } = pageOf(path), on = path === current;
+          return (
+            <div key={path} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(path); } }}
+              className={cn(tab, on ? "border-line bg-base text-ink" : "border-transparent text-muted hover:bg-white/[0.04] hover:text-ink")}>
+              <Link to={path} aria-current={on ? "page" : undefined} title={t ? (names[t] ? `${t} · ${names[t]}` : t) : label}
+                className="flex min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline">
+                {t ? <><span className="num font-semibold">{t}</span>{names[t] && <span className="truncate text-faint">{names[t]}</span>}</>
+                  : <><Icon size={13} className="shrink-0" /><span className="truncate">{label}</span></>}
+              </Link>
+              {tabs.length > 1 && (
+                <button type="button" onClick={() => onClose(path)} aria-label={`Close ${t ?? label}`}
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-faint hover:bg-white/[0.08] hover:text-ink">
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+      <button type="button" aria-label="Open a new tab" aria-expanded={menu} onClick={() => setMenu((m) => !m)}
         className="mb-1 ml-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white/[0.06] hover:text-ink">
         <Plus size={14} />
       </button>
-    </nav>
+      {menu && <NewTabMenu onClose={() => setMenu(false)} />}
+    </div>
   );
 }
 
@@ -317,28 +387,37 @@ export function Layout() {
     setDrawer(false);
   }, [location.pathname]);
 
-  const activeStock = location.pathname.match(STOCK_RE)?.[1].toUpperCase() ?? null;
+  const current = location.pathname + location.search;
+  const activeStock = stockOf(location.pathname);
   const [tabs, setTabs] = useState<string[]>(readTabs);
   const [names, setNames] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem("fi.tabnames") ?? "{}"); } catch { return {}; } });
-  const [home, setHome] = useState("/");
-  // Only tabs opened this session are mounted (then kept mounted), so restored tabs don't all fetch at startup.
+  const prev = useRef<string | null>(null);
+  // Navigation rules: an open tab's path switches to it; {newTab} opens a tab; anything else changes the current tab.
+  useEffect(() => {
+    const st = location.state as { newTab?: boolean; name?: string } | null;
+    setTabs((ts) => {
+      if (ts.includes(current)) return ts;
+      const i = prev.current ? ts.indexOf(prev.current) : -1;
+      if (st?.newTab || i < 0) return [...ts, current];
+      const next = [...ts]; next[i] = current; return next;
+    });
+    if (activeStock && st?.name) setNames((n) => ({ ...n, [activeStock]: st.name! }));
+    prev.current = current;
+  }, [current, location.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { localStorage.setItem("fi.tabs2", JSON.stringify(tabs)); }, [tabs]);
+  useEffect(() => { localStorage.setItem("fi.tabnames", JSON.stringify(names)); }, [names]);
+  // Company pages stay mounted while their tab is open (switching re-fetches nothing); only ones visited this session.
   const mounted = useRef(new Set<string>());
   if (activeStock) mounted.current.add(activeStock);
-  useEffect(() => {
-    if (!activeStock) { setHome(location.pathname + location.search); return; }
-    setTabs((t) => (t.includes(activeStock) ? t : [...t, activeStock]));
-    const name = (location.state as { name?: string } | null)?.name;
-    if (name) setNames((n) => ({ ...n, [activeStock]: name }));
-  }, [activeStock, location.pathname, location.search, location.state]);
-  useEffect(() => { localStorage.setItem("fi.tabs", JSON.stringify(tabs)); }, [tabs]);
-  useEffect(() => { localStorage.setItem("fi.tabnames", JSON.stringify(names)); }, [names]);
-  function closeTab(t: string) {
-    const i = tabs.indexOf(t), rest = tabs.filter((x) => x !== t);
-    mounted.current.delete(t);
-    setTabs(rest);
-    if (t === activeStock) navigate(rest[i] ? `/stock/${rest[i]}` : rest[i - 1] ? `/stock/${rest[i - 1]}` : home);
+  const shown = tabs.includes(current) ? tabs : [...tabs, current];
+  const openStocks = new Set(shown.map(stockOf).filter(Boolean) as string[]);
+  function closeTab(path: string) {
+    const i = tabs.indexOf(path), rest = tabs.filter((x) => x !== path);
+    const t = stockOf(path);
+    if (t && !rest.some((x) => stockOf(x) === t)) mounted.current.delete(t);
+    setTabs(rest.length ? rest : ["/"]);
+    if (path === current) navigate(rest[i] ?? rest[i - 1] ?? "/");
   }
-  const shown = activeStock && !tabs.includes(activeStock) ? [...tabs, activeStock] : tabs;
 
   useEffect(() => {
     let alive = true;
@@ -413,13 +492,13 @@ export function Layout() {
           <div className="border-t border-line-soft px-4 py-2 sm:hidden">
             <SearchBox />
           </div>
-          {shown.length > 0 && <CompanyTabs tabs={shown} names={names} active={activeStock} home={home} onClose={closeTab} />}
+          <AppTabs tabs={shown} current={current} names={names} onClose={closeTab} />
         </header>
 
         <main id="main" tabIndex={-1} className="mx-auto max-w-[1560px] outline-none px-4 py-6 md:px-6 lg:py-7">
           <Suspense fallback={<div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>}>
             {!activeStock && <Outlet />}
-            {shown.filter((t) => mounted.current.has(t)).map((t) => (
+            {[...openStocks].filter((t) => mounted.current.has(t)).map((t) => (
               <div key={t} hidden={t !== activeStock}><Stock ticker={t} active={t === activeStock} /></div>
             ))}
           </Suspense>

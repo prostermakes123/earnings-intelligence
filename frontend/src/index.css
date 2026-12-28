@@ -157,6 +157,6 @@
 /* Touch screens: 44px minimum tap targets on navigation, tabs and header controls. */
 @media (pointer: coarse) {
   aside nav a, dialog nav a, [role="tab"], header button, header a,
-  nav[aria-label="Open companies"] a, nav[aria-label="Open companies"] button { min-height: 44px; }
+  nav[aria-label="Open tabs"] a, nav[aria-label="Open tabs"] button { min-height: 44px; }
   header button, header a { min-width: 44px; }
 }
