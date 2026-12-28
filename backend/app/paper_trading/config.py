@@ -21,7 +21,6 @@ NUMERIC = {
     "monitor_interval_seconds": (60, 15, 3600),
     "max_position_pct": (0.10, 0.01, 0.5),
     "max_sector_pct": (0.25, 0.05, 1.0),
-    "max_invested_pct": (0.80, 0.05, 1.0),
     "risk_per_trade_pct": (0.01, 0.001, 0.05),
     "daily_loss_limit_pct": (0.03, 0.005, 0.2),
     "max_open_positions": (10, 1, 50),
@@ -60,7 +59,6 @@ AGGRESSIVE_NUMERIC = {
     "risk_per_trade_pct": (0.03, 0.005, 0.10),          # option premium paid per trade, as a fraction of equity
     "max_position_pct": (0.08, 0.01, 0.30),             # largest single position at entry
     "max_options_premium_pct": (0.40, 0.05, 0.90),      # total premium at risk across open options
-    "max_invested_pct": (0.85, 0.10, 0.95),
     "cash_buffer_pct": (0.10, 0.0, 0.50),               # trader-budget: always keep this much cash
     "daily_loss_limit_pct": (0.08, 0.01, 0.30),
     "max_open_positions": (12, 1, 40),

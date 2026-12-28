@@ -259,7 +259,6 @@ def evaluate(*, s: dict, equity: float, cash: float, positions: list[dict], pend
         else:
             check("option_price_vs_volatility", iv <= s["max_iv_to_rv"] * rv,
                   f"Implied volatility {iv:.0%} vs {rv:.0%} realized over 20 days ({iv / rv:.2f}x, limit {s['max_iv_to_rv']:.2f}x)")
-    invested = sum(p["value"] for p in positions) + sum(p["value"] for p in pending)
     premium = sum(p["cost"] for p in positions if p["kind"] == "option") + sum(p["value"] for p in pending if p["kind"] == "option")
     reserved = sum(p["value"] for p in pending)
     is_option = any(leg["kind"] == "option" for leg in legs)
@@ -270,8 +269,6 @@ def evaluate(*, s: dict, equity: float, cash: float, positions: list[dict], pend
               f"Premium at risk ${premium + cost:,.2f} after this trade (limit ${equity * s['max_options_premium_pct']:,.2f})")
     check("cash_buffer", cash - reserved - cost >= equity * s["cash_buffer_pct"],
           f"Cash left ${cash - reserved - cost:,.2f} (buffer ${equity * s['cash_buffer_pct']:,.2f})")
-    check("max_total_invested", invested + cost <= equity * s["max_invested_pct"] + 0.01,
-          f"Invested ${invested + cost:,.2f} after this trade (limit ${equity * s['max_invested_pct']:,.2f})")
     failed = [c for c in checks if not c["passed"]]
     return {"approved": not failed, "checks": checks, "reason": "; ".join(c["detail"] for c in failed) if failed else "All risk checks passed"}
 

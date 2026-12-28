@@ -58,7 +58,6 @@ def evaluate_entry(*, settings: dict, equity: float, cash: float, positions: lis
         caps = {
             "risk_per_trade": equity * s["risk_per_trade_pct"] / per_share_risk,
             "max_position_size": equity * s["max_position_pct"] / price,
-            "max_total_invested": (equity * s["max_invested_pct"] - invested) / price,
             "max_sector_exposure": (equity * s["max_sector_pct"] - sector_value) / price,
             "available_cash": (cash - reserved) / (price * cost_buffer),
             "liquidity_cap": 0.05 * (avg_volume or 0),
@@ -71,7 +70,6 @@ def evaluate_entry(*, settings: dict, equity: float, cash: float, positions: lis
                   "binding_constraint": binding, "caps": {k: round(v, 4) for k, v in caps.items()}, "sector": sector,
                   "sector_exposure_after": round((sector_value + value) / equity, 4), "invested_after": round((invested + value) / equity, 4)}
         messages = {"max_sector_exposure": f"the proposed position would exceed the maximum sector exposure ({s['max_sector_pct']:.0%} for {sector})",
-                    "max_total_invested": f"total invested capital would exceed {s['max_invested_pct']:.0%} of equity",
                     "available_cash": "available cash is insufficient", "max_position_size": "the position size limit leaves too little room",
                     "risk_per_trade": "the stop distance is too wide for the per-trade risk budget", "liquidity_cap": "average volume is too low"}
         check("position_sizing", value >= s["min_order_value"],

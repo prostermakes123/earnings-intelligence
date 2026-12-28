@@ -84,7 +84,7 @@ def account(account_id: int | None = None, agent: int = Depends(agent_dep), sess
         "invested_cost": f(v["invested_cost"]), "equity": equity, "unrealized_pl": f(v["unrealized_pl"]), "realized_pl": f(acct.realized_pl),
         "fees_paid": f(acct.fees_paid), "total_return": equity / float(acct.starting_balance) - 1,
         "day_start_equity": f(start), "daily_pl": equity - float(start), "daily_return": equity / float(start) - 1 if start else None,
-        "buying_power": f(acct.cash), "deployable_under_limits": max(0.0, min(float(acct.cash), equity * settings["max_invested_pct"] - float(v["positions_value"]))),
+        "buying_power": f(acct.cash), "deployable_under_limits": max(0.0, float(acct.cash) - equity * settings.get("cash_buffer_pct", 0.0)),
         "open_positions": len(rows), "priced": v["priced"],
         "entries_blocked_today": acct.entries_blocked_date == today,
         "sector_exposure": [{"sector": k, "value": val, "weight": val / equity if equity else None} for k, val in sorted(sectors.items(), key=lambda kv: -kv[1])],

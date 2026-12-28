@@ -167,7 +167,7 @@ def test_exposure_volatility_and_live_checks():
     straddle = [{"underlying": "B", "kind": "option", "cost": 1.0, "value": 1.0, "direction": d, "sector": "Health"} for d in ("up", "down")]
     assert ag._exposure(straddle, [])["B"]["direction"] == "neutral"
     tech = [{"underlying": "T", "kind": "option", "cost": 1.0, "value": 29_000.0, "direction": "up", "sector": "Technology"}]
-    s = {**S, "max_invested_pct": 0.95, "max_options_premium_pct": 0.9}
+    s = {**S, "max_options_premium_pct": 0.9}
     assert "max_sector_exposure" in risk(s=s, positions=tech, sector="Technology", direction="down")[1]
     assert risk(s=s, positions=tech, sector="Energy", direction="down")[0]["approved"]
     assert "option_price_vs_volatility" in risk(vol={"iv": 0.60, "rv": 0.30})[1]   # 2x realized: too expensive

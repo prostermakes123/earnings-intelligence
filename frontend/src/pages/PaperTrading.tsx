@@ -309,7 +309,7 @@ function Overview({ a, v }: { a: Account; v: number }) {
             ["Unrealized P/L", money(a.unrealized_pl), a.unrealized_pl],
             ["Realized P/L", money(a.realized_pl), a.realized_pl],
             ["Fees paid", money(a.fees_paid), null],
-            ["Can still invest", money(a.deployable_under_limits), `${pct(a.concentration.invested)} invested; the rest is held back by the max-invested limit`],
+            ["Can still invest", money(a.deployable_under_limits), `${pct(a.concentration.invested)} invested${a.deployable_under_limits < a.cash ? "; the cash buffer is held back" : ""}`],
           ] as [string, string, number | string | null][]).map(([label, value, extra]) => (
             <div key={label} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2">
               <dt className="text-[13px] text-muted">{label}</dt>
@@ -856,7 +856,7 @@ function QuantModel({ v }: { v: number }) {
 // ---------------------------------------------------------------- settings
 
 const GROUPS: { title: string; keys: string[]; note?: string }[] = [
-  { title: "Risk limits", keys: ["max_position_pct", "max_sector_pct", "max_invested_pct", "max_options_premium_pct", "cash_buffer_pct", "risk_per_trade_pct", "daily_loss_limit_pct",
+  { title: "Risk limits", keys: ["max_position_pct", "max_sector_pct", "max_options_premium_pct", "cash_buffer_pct", "risk_per_trade_pct", "daily_loss_limit_pct",
     "max_open_positions", "max_orders_per_day", "max_same_direction", "stop_atr_multiple", "take_profit_atr_multiple"] },
   { title: "Options", keys: ["long_threshold", "short_threshold", "option_min_dte", "option_target_dte", "option_max_dte", "option_max_otm_pct", "option_max_spread_pct",
     "option_min_open_interest", "option_min_volume", "max_iv_to_rv", "option_take_profit_pct", "option_stop_loss_pct", "option_exit_dte", "option_stale_minutes", "commission_per_contract"] },
@@ -874,7 +874,6 @@ const GROUPS: { title: string; keys: string[]; note?: string }[] = [
 const SETTING_HELP: Record<string, [string, string]> = {
   max_position_pct: ["Max size of one position", "Share of equity a single stock may take."],
   max_sector_pct: ["Max exposure to one sector", "Share of equity across one sector."],
-  max_invested_pct: ["Max invested overall", "The rest always stays in cash."],
   risk_per_trade_pct: ["Risk per trade", "Equity lost if a trade hits its stop-loss."],
   daily_loss_limit_pct: ["Daily loss limit", "New entries stop for the day once losses reach this share."],
   max_open_positions: ["Max open positions", "Number of stocks held at once."],
@@ -935,7 +934,7 @@ const BOOLS: Record<string, string> = { trade_directional_options: "Buy calls an
   use_congress_trades: "Use Congress trade disclosures", use_13f: "Use 13F fund changes", live_check: "Pause model trades when live accuracy drops", price_crosscheck: "Check prices against a second source", require_ai_review: "Require a supporting AI review before any entry", regime_filter: "Block entries when the market regime is risk-off",
   fractional_shares: "Allow fractional shares", include_watchlists: "Include my watchlist tickers in the universe", include_etfs: "Include liquid ETFs in the universe" };
 
-const PCT_KEYS = new Set(["max_position_pct", "max_sector_pct", "max_invested_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_participation", "max_options_premium_pct",
+const PCT_KEYS = new Set(["max_position_pct", "max_sector_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_participation", "max_options_premium_pct",
   "cash_buffer_pct", "option_max_otm_pct", "option_max_spread_pct", "option_take_profit_pct", "option_stop_loss_pct", "price_crosscheck_pct"]);
 // Strategy parameter labels, checked against signal_generator.py. Third item: value is a fraction shown as %.
 const PARAM_HELP: Record<string, [string, string, boolean?]> = {
