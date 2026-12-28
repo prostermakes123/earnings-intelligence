@@ -45,6 +45,8 @@ export function StockChart({ ticker }: { ticker: string }) {
   const label = VIEWS.find((v) => v[1] === range)![2];
   const hi = rows.length ? Math.max(...rows.map((r) => r.close)) : null, lo = rows.length ? Math.min(...rows.map((r) => r.close)) : null;
   const vol = rows.reduce((s, r) => s + (r.volume || 0), 0);
+  // 1W: one tick per trading day (first bar of each day) instead of repeated day labels.
+  const ticks = range === "1w" ? rows.filter((r, i) => i === 0 || new Date(r.date).toDateString() !== new Date(rows[i - 1].date).toDateString()).map((r) => r.date) : undefined;
   const adjReturn = !chart.data?.intraday && rows.length > 1 ? rows.at(-1)!.adj_close / rows[0].adj_close - 1 : null;
 
   return (
@@ -75,7 +77,7 @@ export function StockChart({ ticker }: { ticker: string }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
                 onMouseMove={(s) => { const i = Number(s?.activeTooltipIndex); setHover(s?.activeTooltipIndex != null && Number.isInteger(i) ? i : null); }} onMouseLeave={() => setHover(null)}>
-                <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} minTickGap={56} tickFormatter={(v) => when(String(v), range)} />
+                <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} minTickGap={56} ticks={ticks} tickFormatter={(v) => when(String(v), range)} />
                 <YAxis orientation="right" tick={axis} axisLine={false} tickLine={false} width={56} domain={["auto", "auto"]} tickFormatter={(v) => num(Number(v))} />
                 <Tooltip content={() => null} cursor={{ stroke: "#9BA0A6", strokeWidth: 1 }} isAnimationActive={false} />
                 {base != null && <ReferenceLine y={base} stroke="#5A5F66" strokeDasharray="2 4" />}

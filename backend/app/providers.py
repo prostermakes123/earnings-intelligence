@@ -224,6 +224,13 @@ class YahooFinnhubMarketData:
             closes, volumes = quote.get("close") or [], quote.get("volume") or []
             rows = [{"ts": ts, "close": float(closes[i]), "volume": _num(volumes[i] if i < len(volumes) else None) or 0.0}
                     for i, ts in enumerate(node.get("timestamp") or []) if i < len(closes) and closes[i] is not None]
+            # Yahoo's final bar disagrees across intervals (e.g. 15m showed 56.40 with 0 volume vs a 57.05 close),
+            # so the last point is pinned to the quote's official latest price; every range then ends at the same price.
+            meta, step = node["meta"], {"1m": 60, "2m": 120, "15m": 900}[interval]
+            price, at = _num(meta.get("regularMarketPrice")), meta.get("regularMarketTime")
+            if price is not None and at and rows:
+                if at - rows[-1]["ts"] < step: rows[-1]["close"] = price
+                else: rows.append({"ts": at, "close": price, "volume": 0.0})
             if view == "1h" and rows:
                 rows = [r for r in rows if r["ts"] >= rows[-1]["ts"] - 3600]
             for r in rows:
