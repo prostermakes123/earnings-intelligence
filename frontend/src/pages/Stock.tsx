@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { Calculator, FileText, Sparkles } from "lucide-react";
 import { useApi } from "../lib/hooks";
+import { useLivePrice } from "../lib/live";
 import { Card, Change, DataTable, ErrorBox, compact, num, pts, tone, type Column } from "../components/fi";
 import { Detail } from "./Watchlists";
 
-interface Quote { name: string; price: number | null; change: number | null; change_pct: number | null; currency: string; as_of: string; source: string }
+interface Quote { name: string; price: number | null; previous_close: number | null; change: number | null; change_pct: number | null; currency: string; as_of: string; source: string }
 interface Profile { name?: string; exchange?: string; finnhubIndustry?: string; logo?: string; weburl?: string; ipo?: string }
 interface QuoteDetail { quote: Quote; profile: Profile | null; metrics: Record<string, number | null> | null; fundamentals_error?: string }
 interface Quarter { period: string; eps_actual: number | null; eps_estimate: number | null; eps_surprise_pct: number | null; eps_qoq_change_pct: number | null }
@@ -24,10 +25,16 @@ const EPS_COLUMNS: Column<Quarter>[] = [
 ];
 
 /** Any US-listed ticker: live quote, fundamentals, chart, news and recent EPS. Rendered by Layout's company tabs, kept mounted while open. */
-export default function Stock({ ticker }: { ticker: string }) {
+export default function Stock({ ticker, active = true }: { ticker: string; active?: boolean }) {
   const d = useApi<QuoteDetail>(`/markets/quote/${encodeURIComponent(ticker)}`);
   const eps = useApi<{ quarters: Quarter[]; note: string }>(`/earnings/history/${encodeURIComponent(ticker)}`);
   const q = d.data?.quote, p = d.data?.profile, m = d.data?.metrics;
+  const live = useLivePrice(ticker, active);
+  // A trade newer than the quote wins; change is measured from the previous close, like the quote's own change.
+  const fresh = live && q && live.time > Date.parse(q.as_of) ? live : null;
+  const price = fresh?.price ?? q?.price ?? null;
+  const change = fresh && q?.previous_close ? fresh.price - q.previous_close : q?.change ?? null;
+  const changePct = fresh && q?.previous_close ? fresh.price / q.previous_close - 1 : q?.change_pct ?? null;
   if (d.error) return <ErrorBox message={`Couldn't load ${ticker}: ${d.error}`} />;
   return (
     <div className="space-y-4">
@@ -41,9 +48,12 @@ export default function Stock({ ticker }: { ticker: string }) {
         </div>
         {q ? (
           <div className="text-right">
-            <div className="num text-[28px] font-semibold text-ink">{num(q.price)} <span className="text-[13px] font-normal text-muted">{q.currency}</span></div>
-            <div className="text-[13px]"><Change value={q.change_pct} /> <span className={tone(q.change)}>({q.change != null && q.change > 0 ? "+" : ""}{num(q.change)})</span>
-              <span className="ml-2 text-faint" title={q.source}>as of {new Date(q.as_of).toLocaleString()}</span></div>
+            <div className="num text-[28px] font-semibold text-ink">{num(price)} <span className="text-[13px] font-normal text-muted">{q.currency}</span></div>
+            <div className="text-[13px]"><Change value={changePct} /> <span className={tone(change)}>({change != null && change > 0 ? "+" : ""}{num(change)})</span>
+              {fresh ? (
+                <span className="ml-2 inline-flex items-center gap-1.5 text-muted" title="Latest trade from Finnhub's real-time feed">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />Live · {new Date(fresh.time).toLocaleTimeString()}</span>
+              ) : <span className="ml-2 text-faint" title={q.source}>as of {new Date(q.as_of).toLocaleString()}</span>}</div>
           </div>
         ) : <div className="skeleton h-14 w-48 rounded" />}
       </header>
@@ -61,7 +71,7 @@ export default function Stock({ ticker }: { ticker: string }) {
           </dl>
         )}
       </Card>
-      <Detail ticker={ticker} />
+      <Detail ticker={ticker} live={fresh} />
       <Card title="Recent earnings" subtitle={eps.data?.note ?? "EPS vs analyst estimates (Finnhub)"} bodyClass="p-0">
         {eps.error ? <div className="p-4"><ErrorBox message={eps.error} /></div> : !eps.data ? <div className="skeleton m-4 h-24 rounded" /> :
           <DataTable rows={eps.data.quarters} columns={EPS_COLUMNS} rowKey={(r) => r.period} empty="No reported quarters from Finnhub." />}

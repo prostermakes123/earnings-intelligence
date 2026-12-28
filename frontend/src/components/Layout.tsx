@@ -420,7 +420,7 @@ export function Layout() {
           <Suspense fallback={<div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>}>
             {!activeStock && <Outlet />}
             {shown.filter((t) => mounted.current.has(t)).map((t) => (
-              <div key={t} hidden={t !== activeStock}><Stock ticker={t} /></div>
+              <div key={t} hidden={t !== activeStock}><Stock ticker={t} active={t === activeStock} /></div>
             ))}
           </Suspense>
         </main>

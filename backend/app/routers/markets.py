@@ -1,12 +1,14 @@
 """Market overview, quotes, charts, stock screener and watchlists."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import threading
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -81,6 +83,35 @@ def chart(symbol: str, range: str = "1y"):
     except P.ProviderError as exc:
         raise _provider_error(exc)
     return {"symbol": symbol.upper(), "range": range, "prices": [{"date": r["date"], "close": r["close"], "adj_close": r["adj_close"], "volume": r["volume"]} for r in rows]}
+
+
+@router.get("/markets/live/{symbol}")
+async def live_price(symbol: str, request: Request):
+    """Server-Sent Events: {symbol, price, time(ms)} on each trade (Finnhub websocket), at most 2 per second."""
+    from ..config import FINNHUB_API_KEY
+    from ..live import feed
+    if not FINNHUB_API_KEY:
+        raise HTTPException(503, "Add FINNHUB_API_KEY to backend/.env for live prices.")
+    symbol = _ticker(symbol)
+    queue = await feed.subscribe(symbol)
+
+    async def events():
+        try:
+            yield ": connected\n\n"
+            while not await request.is_disconnected():
+                try:
+                    event = await asyncio.wait_for(queue.get(), 15)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"  # no trades (e.g. market closed); keeps proxies from closing the stream
+                    continue
+                while not queue.empty():
+                    event = queue.get_nowait()
+                yield f"data: {json.dumps(event)}\n\n"
+                await asyncio.sleep(0.5)
+        finally:
+            await feed.unsubscribe(symbol, queue)
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.get("/markets/quote/{symbol}")

@@ -4,6 +4,7 @@ import { Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Too
 import { api } from "../lib/api";
 import { useApi, useDebounced } from "../lib/hooks";
 import { searchSymbols, type SymbolHit } from "../lib/symbols";
+import type { LiveTick } from "../lib/live";
 import { cn } from "../lib/format";
 import { Card, ErrorBox, compact, num } from "./fi";
 
@@ -79,7 +80,7 @@ function ComparePicker({ exclude, onPick, onClose }: { exclude: string[]; onPick
 
 /** Robinhood-style price chart: colour follows the period's change, dashed baseline, hover crosshair drives the header.
  *  With compared tickers it switches to % change from each stock's own baseline, overlaid on one axis. */
-export function StockChart({ ticker }: { ticker: string }) {
+export function StockChart({ ticker, live }: { ticker: string; live?: LiveTick | null }) {
   const [range, setRange] = useState("1d");
   const [hover, setHover] = useState<number | null>(null);
   // Comparisons are remembered per company (localStorage), so reopening a tab restores them.
@@ -110,7 +111,12 @@ export function StockChart({ ticker }: { ticker: string }) {
     return () => { alive = false; };
   }, [compareKey, range, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = chart.data?.prices ?? [];
+  // Live trades move the end of the line on intraday views. 1D includes extended hours so any trade fits;
+  // 1H is regular-session only, so a trade is applied only if it is within 5 minutes of the last bar.
+  const raw = chart.data?.prices ?? [];
+  const tail = raw.at(-1);
+  const applyLive = live && tail && (range === "1d" || (range === "1h" && live.time - Date.parse(tail.date) < 5 * 60_000)) && live.time > Date.parse(tail.date);
+  const rows = applyLive ? [...raw.slice(0, -1), { ...tail!, close: live!.price }] : raw;
   const usePrev = (range === "1d" || range === "1w") && chart.data?.previous_close != null;
   const base = baseOf(chart.data ?? undefined, range);
   const point = rows[hover ?? rows.length - 1];

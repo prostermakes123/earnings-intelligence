@@ -5,6 +5,7 @@ import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
 import { Button, Input, PageHeader } from "../components/ui";
 import { StockChart } from "../components/StockChart";
+import type { LiveTick } from "../lib/live";
 import { DigestBody, type Digest } from "../components/Digest";
 import { confirmDialog } from "../components/Confirm";
 import { Card, Change, DataTable, ErrorBox, LineChartSimple, Note, Unavailable, compact, num, pts, tone, useAction, type Column } from "../components/fi";
@@ -35,14 +36,14 @@ const COLUMNS = (remove: (t: string) => void): Column<Row>[] => [
   { key: "remove", label: "", render: (r) => <button type="button" aria-label={`Remove ${r.ticker}`} onClick={(e) => { e.stopPropagation(); remove(r.ticker); }} className="text-faint hover:text-neg"><Trash2 size={13} /></button> },
 ];
 
-export function Detail({ ticker }: { ticker: string }) {
+export function Detail({ ticker, live }: { ticker: string; live?: LiveTick | null }) {
   const news = useApi<{ articles: { headline: string; source: string; url: string; published_at: string }[] }>(`/markets/news/${encodeURIComponent(ticker)}`);
   const [summary, setSummary] = useState<(Digest & { cached?: boolean; generated_at: string }) | null>(null);
   const sum = useAction();
   const summarize = (refresh = false) => void sum.run(async () => setSummary(await api.post(`/markets/news/${encodeURIComponent(ticker)}/summary${refresh ? "?refresh=true" : ""}`)));
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <StockChart ticker={ticker} />
+      <StockChart ticker={ticker} live={live} />
       <Card title={`${ticker} news`} subtitle="Last 7 days · publication times"
         action={!summary && news.data?.articles.length ? <Button size="sm" loading={sum.busy} onClick={() => summarize()}><Sparkles size={13} /> Summarize</Button> : undefined}>
         <ErrorBox message={sum.error} />
