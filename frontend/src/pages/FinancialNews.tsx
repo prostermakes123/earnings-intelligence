@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useApi, useDebounced } from "../lib/hooks";
 import { cn } from "../lib/format";
 import { Button, Input, PageHeader } from "../components/ui";
+import { Bullets, DigestBody, Section, type Digest } from "../components/Digest";
 import { Card, ErrorBox, Note, Unavailable, useAction } from "../components/fi";
 
 interface Analysis { what_happened: string; why_it_matters: string; affected: { companies: string[]; sectors: string[] }; metrics_affected: string[];
@@ -11,21 +12,10 @@ interface Analysis { what_happened: string; why_it_matters: string; affected: { 
 interface Article { id: number; headline: string; summary: string; source: string; url: string; categories: string[]; tickers: string[];
   published_at: string; sentiment: { label: string; score: number; method: string }; analysis: Analysis | null; analysis_model: string | null }
 interface Feed { articles: Article[]; categories: string[]; warnings: string[]; notes: string }
-interface Digest { summary: string; themes: { theme: string; detail: string; tone?: string; items: number[] }[]; watch_next: string[]; model: string; label: string;
-  articles: { n: number; headline: string; url: string; source: string }[] }
+
 
 const LABELS: Record<string, string> = { all: "All", general: "General market", company: "Company", technology: "Technology", financials: "Financial services",
   consumer: "Consumer & retail", energy: "Energy", healthcare: "Healthcare", fed: "Federal Reserve", macro: "Macroeconomics", earnings: "Earnings" };
-
-// Same pattern as the earnings bull/bear blocks: heading on its own line, then prose or a bullet list.
-// Heading colour = the AI's sentiment: green positive, red negative, white neutral/mixed (same colours as bull/bear).
-const toneClass = (tone?: string) => tone === "positive" ? "text-pos" : tone === "negative" ? "text-neg" : "text-ink";
-function Section({ title, tone, children, className }: { title: string; tone?: string; children: React.ReactNode; className?: string }) {
-  return <div className={className}><div className={cn("mb-1 text-[13px] font-semibold", toneClass(tone))}>{title}</div>{children}</div>;
-}
-const Bullets = ({ items }: { items: string[] }) => items.length
-  ? <ul className="list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-muted">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
-  : <p className="text-[13px] text-faint">Not stated</p>;
 
 function ArticleCard({ a, onAnalyzed }: { a: Article; onAnalyzed: (a: Article) => void }) {
   const { busy, error, run } = useAction();
@@ -86,14 +76,7 @@ export default function FinancialNews() {
       {feed.data?.warnings.map((w) => <ErrorBox key={w} message={w} />)}
       {digest && (
         <Card title="AI digest" subtitle={`${digest.label} · ${digest.model}`} action={<button type="button" onClick={() => setDigest(null)} className="text-[12px] text-muted">Close</button>}>
-          <p className="max-w-[75ch] text-[14px] leading-relaxed text-ink">{digest.summary}</p>
-          <div className="mt-4 grid gap-x-6 gap-y-4 md:grid-cols-2">{(digest.themes ?? []).map((t) => (
-            <Section key={t.theme} title={t.theme} tone={t.tone}>
-              <p className="text-[13px] leading-relaxed text-muted">{t.detail}{" "}
-                {(t.items ?? []).map((n) => { const a = digest.articles.find((x) => x.n === n); return a ? <a key={n} href={a.url} target="_blank" rel="noreferrer" title={a.headline} className="num text-[12px] text-accent hover:underline">[{n}]</a> : null; })}</p>
-            </Section>
-          ))}</div>
-          {(digest.watch_next?.length ?? 0) > 0 && <Section title="Watch next" className="mt-4 border-t border-line-soft pt-3"><Bullets items={digest.watch_next!} /></Section>}
+          <DigestBody digest={digest} />
         </Card>
       )}
       <Card bodyClass="p-0">

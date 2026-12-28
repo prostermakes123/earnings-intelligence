@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
 import { Button, Input, PageHeader } from "../components/ui";
 import { StockChart } from "../components/StockChart";
+import { DigestBody, type Digest } from "../components/Digest";
 import { Card, Change, DataTable, ErrorBox, LineChartSimple, Note, Unavailable, compact, num, pts, tone, useAction, type Column } from "../components/fi";
 
 interface Row {
@@ -35,10 +36,25 @@ const COLUMNS = (remove: (t: string) => void): Column<Row>[] => [
 
 export function Detail({ ticker }: { ticker: string }) {
   const news = useApi<{ articles: { headline: string; source: string; url: string; published_at: string }[] }>(`/markets/news/${encodeURIComponent(ticker)}`);
+  const [summary, setSummary] = useState<(Digest & { cached?: boolean; generated_at: string }) | null>(null);
+  const sum = useAction();
+  const summarize = (refresh = false) => void sum.run(async () => setSummary(await api.post(`/markets/news/${encodeURIComponent(ticker)}/summary${refresh ? "?refresh=true" : ""}`)));
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <StockChart ticker={ticker} />
-      <Card title={`${ticker} news`} subtitle="Last 7 days · publication times">
+      <Card title={`${ticker} news`} subtitle="Last 7 days · publication times"
+        action={!summary && news.data?.articles.length ? <Button size="sm" loading={sum.busy} onClick={() => summarize()}><Sparkles size={13} /> Summarize</Button> : undefined}>
+        <ErrorBox message={sum.error} />
+        {summary && (
+          <div className="mb-4 rounded-md bg-base/40 p-4">
+            <DigestBody digest={summary} columns={1} />
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft pt-2 text-[12px] text-faint">
+              <span title={summary.model}>{summary.label}. Generated {new Date(summary.generated_at).toLocaleString()}.</span>
+              <button type="button" disabled={sum.busy} onClick={() => summarize(true)} className="text-accent hover:underline disabled:opacity-50">{sum.busy ? "Refreshing…" : "Refresh"}</button>
+              <button type="button" onClick={() => setSummary(null)} className="text-muted hover:text-ink">Hide</button>
+            </div>
+          </div>
+        )}
         {news.error ? <ErrorBox message={news.error} /> : !news.data ? <div className="skeleton h-24 rounded" /> : news.data.articles.length === 0 ? <Unavailable>No articles returned by the news provider.</Unavailable> : (
           <div className="max-h-[460px] space-y-1.5 overflow-y-auto">{news.data.articles.map((a) => (
             <a key={a.url} href={a.url} target="_blank" rel="noreferrer" className="block text-[12px] text-ink hover:text-accent">{a.headline} <span className="text-faint">· {a.source} · {new Date(a.published_at).toLocaleString()}</span></a>

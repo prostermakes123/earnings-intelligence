@@ -116,6 +116,39 @@ def company_news(symbol: str, days: int = 7):
     return {"symbol": symbol.upper(), "articles": out[:40]}
 
 
+# shortcut: in-memory, so summaries are regenerated after a backend restart; persist if AI cost matters more.
+_news_summaries: dict[str, dict] = {}
+SUMMARY_TTL = timedelta(hours=1)
+
+
+@router.post("/markets/news/{symbol}/summary")
+async def company_news_summary(symbol: str, refresh: bool = False):
+    """AI summary of a ticker's last 7 days of news (headlines + provider summaries), cached for an hour per ticker."""
+    from starlette.concurrency import run_in_threadpool
+    from ..ai import AINotConfigured, ask_json
+    symbol = _ticker(symbol)
+    hit = _news_summaries.get(symbol)
+    if hit and not refresh and datetime.now(timezone.utc) - datetime.fromisoformat(hit["generated_at"]) < SUMMARY_TTL:
+        return {**hit, "cached": True}
+    articles = (await run_in_threadpool(company_news, symbol))["articles"][:30]
+    if not articles:
+        raise HTTPException(404, f"No news about {symbol} from the last 7 days to summarize")
+    listing = "\n".join(f"[{i + 1}] {a['source']} ({a['published_at'][:16]}Z): {a['headline']} :: {(a.get('summary') or '')[:300]}" for i, a in enumerate(articles))
+    prompt = (f"Summarize the recent news about {symbol} for an investor. Use only what these items say; attribute claims to outlets; no invented numbers. "
+              'Return JSON {"summary": str, "themes": [{"theme": str, "detail": str, "tone": "positive"|"negative"|"mixed", "items": [int]}], "watch_next": [str]}\n\n' + listing)
+    try:
+        result, model = await ask_json(prompt)
+    except AINotConfigured as exc:
+        raise HTTPException(503, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc))
+    out = {**result, "model": model, "ticker": symbol, "generated_at": datetime.now(timezone.utc).isoformat(),
+           "articles": [{"n": i + 1, "headline": a["headline"], "url": a["url"], "source": a["source"]} for i, a in enumerate(articles)],
+           "label": f"AI summary of {len(articles)} headlines and provider summaries (not full articles), last 7 days"}
+    _news_summaries[symbol] = out
+    return out
+
+
 # ------------------------------------------------------------------ screener
 
 def _m(metrics: dict, *keys):
