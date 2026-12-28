@@ -6,8 +6,9 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
-import { Badge, Button, Field, Input, PageHeader, Select, Tabs, Toggle, HowItWorks } from "../components/ui";
+import { Badge, Button, Field, Input, PageHeader, Select, Tabs, TabPanel, Toggle, HowItWorks } from "../components/ui";
 import { ChartTooltip } from "../components/charts";
+import { confirmDialog } from "../components/Confirm";
 import { Bar, Card, Change, DataTable, ErrorBox, LineChartSimple, Metric, Note, Unavailable, frac, money, num, tone, useAction, type Column } from "../components/fi";
 
 // ---------------------------------------------------------------- API shapes
@@ -106,7 +107,8 @@ export default function PaperTrading() {
       ]} />
       <ErrorBox message={account.error} />
       {a && <Controls a={a} onDone={bump} />}
-      <div className="overflow-x-auto"><Tabs tabs={[...TABS]} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
+      <div className="overflow-x-auto"><Tabs panelId="paper-panel" tabs={[...TABS]} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
+      <TabPanel id="paper-panel" value={tab}>
       {tab === "overview" && a && <Overview a={a} v={v} />}
       {tab === "positions" && <Positions v={v} />}
       {tab === "orders" && <Orders v={v} />}
@@ -114,6 +116,7 @@ export default function PaperTrading() {
       {tab === "performance" && <Performance v={v} onDone={bump} />}
       {tab === "activity" && <Activity v={v} />}
       {tab === "settings" && <SettingsTab onDone={bump} a={a} />}
+      </TabPanel>
     </div>
   );
 }
@@ -131,8 +134,8 @@ function StateBadge({ agent }: { agent: Agent }) {
 function Controls({ a, onDone }: { a: Account; onDone: () => void }) {
   const { busy, error, run } = useAction();
   const s = a.agent.state;
-  const act = (path: string, ask?: string) => {
-    if (ask && !confirm(ask)) return;
+  const act = async (path: string, ask?: Parameters<typeof confirmDialog>[0]) => {
+    if (ask && !(await confirmDialog(ask))) return;
     void run(async () => { await api.post(`${P}/${path}`); announce(DONE[path] ?? "Done"); onDone(); });
   };
   const halted = a.agent.emergency_stop;
@@ -144,12 +147,15 @@ function Controls({ a, onDone }: { a: Account; onDone: () => void }) {
         {(s === "PAUSED" || s === "ERROR") && <Button size="sm" variant="primary" loading={busy} disabled={halted} title={halted ? "Clear the emergency stop by stopping and starting again" : undefined} onClick={() => act("resume")}><Play size={12} /> Resume</Button>}
         {s === "RUNNING" && <Button size="sm" loading={busy} onClick={() => act("pause")}><Pause size={12} /> Pause</Button>}
         {(s === "RUNNING" || s === "PAUSED") && <Button size="sm" loading={busy} disabled={a.agent.cycle_running} onClick={() => act("cycle")}><RefreshCw size={12} /> Run cycle now</Button>}
-        {s !== "STOPPED" && <Button size="sm" variant="ghost" loading={busy} onClick={() => act("stop", "Stop the agent? Pending entry orders are cancelled; positions are kept.")}><Square size={12} /> Stop</Button>}
+        {s !== "STOPPED" && <Button size="sm" variant="ghost" loading={busy} onClick={() => void act("stop", { title: "Stop the agent?", message: "The agent stops scanning and trading until you start it again.", confirmLabel: "Stop agent",
+            details: ["Pending buy orders are cancelled.", "Open positions are kept.", "Their stop-loss and take-profit orders stay on file but are not acted on while stopped."] })}><Square size={12} /> Stop</Button>}
         <span className="text-[12px] text-faint sm:ml-2">
           {a.agent.cycle_running ? "Cycle running. " : ""}Last cycle {when(a.agent.last_cycle_at)}, scans every {a.agent.scan_interval_minutes} min. Now {a.agent.market.time_et}.
         </span>
         <Button size="sm" variant="danger" className="ml-auto" loading={busy} disabled={halted} title={halted ? "Already halted" : undefined}
-          onClick={() => act("emergency-stop", "EMERGENCY STOP: cancel every open order, including stop-losses, and halt all agent activity?")}>
+          onClick={() => void act("emergency-stop", { title: "Emergency stop?", message: "Halts all agent activity immediately.", confirmLabel: "Emergency stop", danger: true,
+            details: ["Every open order is cancelled, including stop-losses and take-profits.", "Open positions are kept, now without protective orders.",
+              "Nothing is submitted until you stop and start the agent again.", "This is simulated paper trading: no real orders exist."] })}>
           <OctagonX size={12} /> {halted ? "Halted" : "Emergency stop"}</Button>
       </div>
       <div className="mt-2 space-y-1"><ErrorBox message={error} /><ErrorBox message={a.agent.last_error && `Last error: ${a.agent.last_error}`} /></div>
@@ -588,7 +594,7 @@ function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
     return (
       <Field key={k} label={SETTING_HELP[k]?.[0] ?? k.replace(/_/g, " ")}
         hint={[SETTING_HELP[k]?.[1], range ? `Allowed ${range.min} – ${range.max}.` : ""].filter(Boolean).join(" ")}>
-        <Input inputMode="decimal" value={String(draft[k] ?? "")} aria-label={k}
+        <Input inputMode="decimal" value={String(draft[k] ?? "")}
           onChange={(e) => { setSaved(""); const n = Number(e.target.value); setDraft({ ...draft, [k]: e.target.value === "" || Number.isNaN(n) ? e.target.value : n }); }} />
       </Field>
     );

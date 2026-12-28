@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { api } from "../lib/api";
-import { Button, Input, PageHeader, Select, Tabs } from "../components/ui";
+import { Button, Input, PageHeader, Select, TabPanel, Tabs } from "../components/ui";
 import { Card, ErrorBox, LineChartSimple, Metric, Note, PALETTE, frac, money, num, useAction } from "../components/fi";
 
 type Perf = { days: number; cumulative_return?: number; annualized_return?: number; volatility?: number; sharpe?: number | null; sortino?: number | null;
@@ -290,9 +290,9 @@ export default function QuantLab() {
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader eyebrow="Research" title="Quant lab" description="Backtests with costs, slippage and out-of-sample results; factor models; option pricing; simulation; correlation and portfolio optimization." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: "backtest", label: "Backtesting" }, { value: "factors", label: "Factor models" }, { value: "options", label: "Options" },
+      <Tabs panelId="quant-panel" value={tab} onChange={setTab} tabs={[{ value: "backtest", label: "Backtesting" }, { value: "factors", label: "Factor models" }, { value: "options", label: "Options" },
         { value: "mc", label: "Monte Carlo" }, { value: "portfolio", label: "Optimization & correlation" }]} />
-      {tab === "backtest" ? <BacktestTab /> : tab === "factors" ? <FactorTab /> : tab === "options" ? <OptionsTab /> : tab === "mc" ? <MonteCarloTab /> : <PortfolioTab />}
+      <TabPanel id="quant-panel" value={tab}>{tab === "backtest" ? <BacktestTab /> : tab === "factors" ? <FactorTab /> : tab === "options" ? <OptionsTab /> : tab === "mc" ? <MonteCarloTab /> : <PortfolioTab />}</TabPanel>
       <Card title="Earnings-sentiment research tools">
         <div className="grid gap-2 md:grid-cols-3">{MORE.map(([to, label, desc]) => (
           <Link key={to} to={to} className="rounded-md border border-line-soft p-3 hover:border-accent/40"><div className="text-[12.5px] font-medium text-ink">{label}</div><div className="mt-0.5 text-[12px] text-muted">{desc}</div></Link>

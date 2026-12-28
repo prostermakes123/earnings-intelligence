@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import type { ModelPerformance } from "../lib/types";
 import { cn, fmtDateTime } from "../lib/format";
+import { confirmDialog } from "../components/Confirm";
 import {
   Badge,
   Button,
@@ -278,11 +279,8 @@ export default function Settings() {
                 <Button
                   size="sm"
                   variant="danger"
-                  onClick={() => {
-                    if (window.confirm("Delete all synthetic demo transcripts and notifications? This cannot be undone.")) {
-                      void runAction("clear", "/settings/clear-demo");
-                    }
-                  }}
+                  onClick={() => void confirmDialog({ title: "Clear demo data?", message: "Deletes all synthetic demo transcripts and notifications. This can't be undone.", confirmLabel: "Clear demo data", danger: true })
+                    .then((ok) => { if (ok) void runAction("clear", "/settings/clear-demo"); })}
                   loading={action === "clear"}
                 >
                   <Trash2 size={12} /> Clear demo

@@ -13,6 +13,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { useId } from "react";
 import { cn, fmtScore, labelText, scoreColor } from "../lib/format";
 
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
@@ -304,16 +305,19 @@ export function Toggle({
   label: string;
   description?: string;
 }) {
+  const id = useId();
   return (
     <div className="flex items-start justify-between gap-4 py-3">
       <div>
-        <div className="text-[13px] text-ink">{label}</div>
-        {description && <div className="mt-0.5 text-[12px] text-muted">{description}</div>}
+        <div id={`${id}-l`} className="text-[13px] text-ink">{label}</div>
+        {description && <div id={`${id}-d`} className="mt-0.5 text-[12px] text-muted">{description}</div>}
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-labelledby={`${id}-l`}
+        aria-describedby={description ? `${id}-d` : undefined}
         onClick={() => onChange(!checked)}
         className={cn(
           "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors",
@@ -336,11 +340,14 @@ export function Tabs<T extends string>({
   value,
   onChange,
   className,
+  panelId,
 }: {
   tabs: { value: T; label: string; count?: number }[];
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** id of the <TabPanel> these tabs control; enables aria-controls / aria-labelledby. */
+  panelId?: string;
 }) {
   // WAI-ARIA tabs: one tab stop, arrow keys / Home / End move and select.
   function onKey(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -363,6 +370,8 @@ export function Tabs<T extends string>({
           key={tab.value}
           type="button"
           role="tab"
+          id={panelId ? `${panelId}-tab-${tab.value}` : undefined}
+          aria-controls={panelId}
           aria-selected={value === tab.value}
           tabIndex={value === tab.value ? 0 : -1}
           onClick={() => onChange(tab.value)}
@@ -377,6 +386,10 @@ export function Tabs<T extends string>({
       ))}
     </div>
   );
+}
+
+export function TabPanel({ id, value, children }: { id: string; value: string; children: ReactNode }) {
+  return <div role="tabpanel" id={id} aria-labelledby={`${id}-tab-${value}`} tabIndex={-1} className="outline-none">{children}</div>;
 }
 
 export function LoadingBlock({ rows = 4, className }: { rows?: number; className?: string }) {

@@ -4,7 +4,7 @@ import { Save, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
-import { Button, Input, PageHeader, Tabs } from "../components/ui";
+import { Button, Input, PageHeader, TabPanel, Tabs } from "../components/ui";
 import { Card, ErrorBox, Metric, Note, Unavailable, compact, frac, money, num, pts, useAction } from "../components/fi";
 
 interface Assumptions { revenue: number; growth: number[]; operating_margin: number[]; tax_rate: number; da_pct: number; capex_pct: number; nwc_pct: number;
@@ -187,8 +187,8 @@ export default function Valuation() {
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader eyebrow="Investments" title="Valuation" description="Discounted cash flow with editable assumptions, sensitivity and scenarios, and comparable-company multiples. Estimates, not price targets." />
-      <Tabs tabs={[{ value: "dcf", label: "DCF" }, { value: "comps", label: "Comparable companies" }]} value={tab} onChange={setTab} />
-      {tab === "dcf" ? <DCFTab /> : <CompsTab />}
+      <Tabs panelId="val-panel" tabs={[{ value: "dcf", label: "DCF" }, { value: "comps", label: "Comparable companies" }]} value={tab} onChange={setTab} />
+      <TabPanel id="val-panel" value={tab}>{tab === "dcf" ? <DCFTab /> : <CompsTab />}</TabPanel>
     </div>
   );
 }

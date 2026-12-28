@@ -6,6 +6,7 @@ import { cn } from "../lib/format";
 import { Button, Input, PageHeader } from "../components/ui";
 import { StockChart } from "../components/StockChart";
 import { DigestBody, type Digest } from "../components/Digest";
+import { confirmDialog } from "../components/Confirm";
 import { Card, Change, DataTable, ErrorBox, LineChartSimple, Note, Unavailable, compact, num, pts, tone, useAction, type Column } from "../components/fi";
 
 interface Row {
@@ -102,7 +103,8 @@ export default function Watchlists() {
               <Button size="sm" type="submit" loading={busy} disabled={!ticker}>Add</Button>
             </form>
             <Button size="sm" variant="ghost" onClick={() => { const name = prompt("Rename watchlist", current.name); if (name) void run(async () => { await api.patch(`/watchlists/${current.id}`, { name }); lists.refetch(); }); }}>Rename</Button>
-            <Button size="sm" variant="danger" onClick={() => { if (confirm(`Delete watchlist "${current.name}"?`)) void run(async () => { await api.del(`/watchlists/${current.id}`); setActive(null); lists.refetch(); }); }}>Delete</Button>
+            <Button size="sm" variant="danger" onClick={() => void confirmDialog({ title: `Delete "${current.name}"?`, message: `The list and its ${current.tickers.length} tickers are removed. This can't be undone.`, confirmLabel: "Delete watchlist", danger: true })
+            .then((ok) => { if (ok) void run(async () => { await api.del(`/watchlists/${current.id}`); setActive(null); lists.refetch(); }); })}>Delete</Button>
           </>} bodyClass="p-0">
           {detail.loading && !detail.data ? <div className="skeleton m-4 h-40 rounded" /> : (
             <DataTable rows={detail.data?.rows ?? []} columns={COLUMNS((t) => void run(async () => { await api.del(`/watchlists/${current.id}/items/${t}`); refresh(); }))}

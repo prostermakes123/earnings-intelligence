@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { ExternalLink, Search, Sparkles } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import { cn } from "../lib/format";
-import { Button, Input, PageHeader, Select, Tabs } from "../components/ui";
+import { Button, Input, PageHeader, Select, TabPanel, Tabs } from "../components/ui";
 import { Card, DataTable, ErrorBox, Note, Unavailable, compact, num, useAction, type Column } from "../components/fi";
 
 interface Filing { accession: string; form: string; filing_date: string; report_date: string | null; description: string; items: string; document_url: string; index_url: string; analyzed: boolean }
@@ -154,8 +154,8 @@ export default function SecFilings() {
   return (
     <div className={cn("space-y-4 animate-fade-up")}>
       <PageHeader eyebrow="Research" title="SEC filings" description="10-K, 10-Q, 8-K, proxy statements and Form 4 insider filings from EDGAR, with section extraction, comparison with the previous filing, and AI summaries."
-        actions={<Tabs tabs={[{ value: "company", label: "By company" }, { value: "search", label: "Full-text search" }]} value={tab} onChange={setTab} />} />
-      {tab === "company" ? <CompanyTab /> : <SearchTab />}
+        actions={<Tabs panelId="sec-panel" tabs={[{ value: "company", label: "By company" }, { value: "search", label: "Full-text search" }]} value={tab} onChange={setTab} />} />
+      <TabPanel id="sec-panel" value={tab}>{tab === "company" ? <CompanyTab /> : <SearchTab />}</TabPanel>
       <Note>Data comes directly from SEC EDGAR. AI summaries use only extracted filing text and should be checked against the linked documents.</Note>
     </div>
   );

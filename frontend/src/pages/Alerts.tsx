@@ -4,6 +4,7 @@ import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import { Button, Input, PageHeader, Select } from "../components/ui";
+import { confirmDialog } from "../components/Confirm";
 import { Card, ErrorBox, Note, Unavailable, useAction } from "../components/fi";
 
 interface Rule { id: number; rule_type: string; description: string; ticker: string | null; threshold: number | null; params: Record<string, string | number>;
@@ -73,7 +74,8 @@ export default function Alerts() {
                 {Object.entries(r.params).map(([k, x]) => <span key={k} className="text-faint"> · {k.replace("_", " ")} {String(x)}</span>)}</div>
               <div className="text-[12px] text-faint">{r.last_triggered_at ? `Last triggered ${new Date(r.last_triggered_at).toLocaleString()}` : "Not triggered yet"}{r.email ? " · email on" : ""}</div>
             </div>
-            <button type="button" aria-label="Delete alert" className="text-faint hover:text-neg" onClick={() => { if (confirm("Delete this alert?")) void run(async () => { await api.del(`/alerts/${r.id}`); setV((x) => x + 1); }); }}><Trash2 size={13} /></button>
+            <button type="button" aria-label="Delete alert" className="text-faint hover:text-neg" onClick={() => void confirmDialog({ title: "Delete this alert?", message: "It stops checking right away. This can't be undone.", confirmLabel: "Delete alert", danger: true })
+              .then((ok) => { if (ok) void run(async () => { await api.del(`/alerts/${r.id}`); setV((x) => x + 1); }); })}><Trash2 size={13} /></button>
           </div>
         )) : <div className="p-4"><Unavailable>No alert rules yet.</Unavailable></div>}
       </Card>

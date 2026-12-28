@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
 import { Button, PageHeader, Textarea } from "../components/ui";
+import { confirmDialog } from "../components/Confirm";
 import { Card, ErrorBox, KIND_LABEL, KindBadge, Note, ResearchAnswerView, useAction, type ResearchAnswer } from "../components/fi";
 
 interface Message { id: number; role: "user" | "assistant"; content: { question?: string } & Partial<ResearchAnswer>; created_at: string }
@@ -55,7 +56,8 @@ export default function Assistant() {
               <div key={s.id} className={cn("group flex items-center gap-1 rounded-md px-2 py-1.5 text-[12px]", s.id === sid ? "bg-accent/10 text-ink" : "text-muted hover:bg-white/[0.04]")}>
                 <button type="button" onClick={() => setSid(s.id)} className="min-w-0 flex-1 truncate text-left" title={s.title}>{s.title}</button>
                 <button type="button" aria-label="Delete session" className="opacity-0 hover:text-neg group-hover:opacity-100"
-                  onClick={() => { if (confirm("Delete this research session?")) void run(async () => { await api.del(`/research/sessions/${s.id}`); if (s.id === sid) setSid(null); list.refetch(); }); }}><Trash2 size={12} /></button>
+                  onClick={() => void confirmDialog({ title: "Delete this research session?", message: "Its questions and answers are removed. This can't be undone.", confirmLabel: "Delete session", danger: true })
+                    .then((ok) => { if (ok) void run(async () => { await api.del(`/research/sessions/${s.id}`); if (s.id === sid) setSid(null); list.refetch(); }); })}><Trash2 size={12} /></button>
               </div>
             )) : <p className="p-2 text-[12px] text-faint">No saved sessions.</p>}
           </div>

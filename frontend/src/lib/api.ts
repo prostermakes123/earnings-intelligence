@@ -6,6 +6,18 @@ export class ApiError extends Error {
   }
 }
 
+/** FastAPI errors: a string, or a 422 list of {loc, msg}. Turn the list into "field: message" lines instead of raw JSON. */
+function readableDetail(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) => {
+      const loc = Array.isArray(d?.loc) ? d.loc.filter((x: unknown) => x !== "body" && x !== "query").join(".") : "";
+      return `${loc ? `${String(loc).replace(/_/g, " ")}: ` : ""}${d?.msg ?? String(d)}`;
+    }).join("; ");
+  }
+  return "The server rejected this request.";
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (init?.body && !(init.body instanceof FormData)) {
@@ -16,7 +28,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     let detail = response.statusText;
     try {
       const body = await response.json();
-      detail = typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body);
+      detail = readableDetail(body?.detail ?? body);
     } catch {
       /* keep status text */
     }

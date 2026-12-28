@@ -28,6 +28,7 @@ import { useDebounced } from "../lib/hooks";
 import { searchSymbols, type SymbolHit } from "../lib/symbols";
 import { cn } from "../lib/format";
 import { CommandPalette, type Command } from "./CommandPalette";
+import { ConfirmHost } from "./Confirm";
 
 const Stock = lazy(() => import("../pages/Stock"));
 
@@ -71,6 +72,15 @@ const COMMANDS: Command[] = [
   { label: "Earnings archive", to: "/historical", group: "Earnings" },
   { label: "Compare earnings", to: "/earnings/compare", group: "Earnings" },
   { label: "Notifications", to: "/notifications", group: "Your setup" },
+  // Pages reachable only from other pages; listed so Ctrl+K reaches every route.
+  { label: "Tracked companies", to: "/companies", group: "Research" },
+  { label: "Transcript analyzer", to: "/analyzer", group: "Research" },
+  { label: "Sentiment trends", to: "/sentiment", group: "Research" },
+  { label: "Sentiment drift", to: "/drift", group: "Research" },
+  { label: "Event study", to: "/event-study", group: "Research" },
+  { label: "Backtesting", to: "/backtesting", group: "Research" },
+  { label: "Predictor", to: "/predictor", group: "Research" },
+  { label: "Model performance", to: "/models", group: "Research" },
 ];
 
 function Logo() {
@@ -296,6 +306,12 @@ export function Layout() {
   const [unread, setUnread] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = drawerRef.current;
+    if (drawer && d && !d.open) d.showModal();
+    if (!drawer && d?.open) d.close();
+  }, [drawer]);
 
   useEffect(() => {
     setDrawer(false);
@@ -350,25 +366,21 @@ export function Layout() {
       {/* Polite announcements for action results; see lib/announce.ts. */}
       <div id="live-region" aria-live="polite" className="sr-only" />
       <CommandPalette commands={COMMANDS} />
+      <ConfirmHost />
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[224px] border-r border-line-soft bg-surface lg:block">
         <SidebarContent />
       </aside>
 
-      {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[250px] border-r border-line bg-[#1A1C1F] shadow-2xl">
-            <button
-              onClick={() => setDrawer(false)}
-              className="absolute right-3 top-4 z-10 text-muted hover:text-ink"
-              aria-label="Close navigation"
-            >
-              <X size={17} />
-            </button>
-            <SidebarContent onNavigate={() => setDrawer(false)} />
-          </aside>
-        </div>
-      )}
+      {/* Mobile menu: native modal dialog, so Esc closes it, focus stays inside and the page behind is inert. */}
+      <dialog ref={drawerRef} onClose={() => setDrawer(false)} aria-label="Navigation"
+        onClick={(e) => { if (e.target === drawerRef.current) setDrawer(false); }}
+        className="m-0 h-full max-h-none w-[260px] max-w-[85vw] border-r border-line bg-[#1A1C1F] p-0 text-ink shadow-2xl backdrop:bg-black/60 lg:hidden">
+        <button type="button" onClick={() => setDrawer(false)} aria-label="Close navigation"
+          className="absolute right-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-white/[0.06] hover:text-ink">
+          <X size={18} />
+        </button>
+        {drawer && <SidebarContent onNavigate={() => setDrawer(false)} />}
+      </dialog>
 
       <div className="lg:pl-[224px]">
         <header className="sticky top-0 z-30 border-b border-line-soft bg-base/90 backdrop-blur-md">

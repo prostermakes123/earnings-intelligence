@@ -75,7 +75,7 @@ export function Unavailable({ children }: { children: ReactNode }) {
 export function ErrorBox({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return (
-    <div className="flex items-start gap-2 rounded-md border border-neg/30 bg-neg/[0.06] px-3 py-2 text-[12px] text-neg">
+    <div role="alert" className="flex items-start gap-2 rounded-md border border-neg/30 bg-neg/[0.06] px-3 py-2 text-[12px] text-neg">
       <AlertTriangle size={13} className="mt-0.5 shrink-0" /> <span>{message}</span>
     </div>
   );
@@ -179,7 +179,7 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
             </label>
           )}
           {toolbar}
-          <span className="ml-auto text-[12px] text-faint">{shown.length} rows</span>
+          <span aria-live="polite" className="ml-auto text-[12px] text-faint">{shown.length} rows</span>
           {storageKey && (
             <div className="relative">
               <button type="button" onClick={() => setChooser((v) => !v)} className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[12px] text-muted hover:text-ink">
@@ -205,7 +205,7 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
           <thead className="sticky top-0 z-10 bg-surface">
             <tr className="border-b border-line text-[12px] text-muted">
               {visible.map((c) => (
-                <th key={c.key} className={cn("whitespace-nowrap px-3 py-2 font-medium", c.align === "right" && "text-right")}>
+                <th key={c.key} aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined} className={cn("whitespace-nowrap px-3 py-2 font-medium", c.align === "right" && "text-right")}>
                   <button type="button" className="inline-flex items-center gap-1 hover:text-ink"
                     onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: "desc" }))}>
                     {c.label}
