@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { Calculator, FileText, Sparkles } from "lucide-react";
 import { useApi } from "../lib/hooks";
 import { Card, Change, DataTable, ErrorBox, compact, num, pts, tone, type Column } from "../components/fi";
 import { Detail } from "./Watchlists";
@@ -45,6 +47,13 @@ export default function Stock({ ticker }: { ticker: string }) {
           </div>
         ) : <div className="skeleton h-14 w-48 rounded" />}
       </header>
+      <nav aria-label={`More on ${ticker}`} className="flex flex-wrap gap-2">
+        {([[`/valuation?ticker=${ticker}`, Calculator, "DCF valuation"], [`/sec?ticker=${ticker}`, FileText, "SEC filings"],
+          [`/future?ticker=${ticker}`, Sparkles, "AI earnings preview"]] as const).map(([to, Icon, label]) => (
+          <Link key={to} to={to} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[12.5px] font-medium text-muted transition-colors hover:border-faint hover:text-ink">
+            <Icon size={13} /> {label}</Link>
+        ))}
+      </nav>
       <Card title="Key figures" subtitle="Finnhub fundamentals; percentages are trailing twelve months">
         {d.data?.fundamentals_error ? <ErrorBox message={d.data.fundamentals_error} /> : !m ? <div className="skeleton h-20 rounded" /> : (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">

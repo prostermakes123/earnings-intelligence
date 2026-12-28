@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Save, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
@@ -20,13 +21,15 @@ const SCALARS: [keyof Assumptions, string, boolean][] = [["revenue", "Base reven
   ["net_debt", "Net debt (USD M)", false], ["shares", "Diluted shares (M)", false]];
 
 function DCFTab() {
-  const [ticker, setTicker] = useState("");
+  const initial = useSearchParams()[0].get("ticker")?.toUpperCase() ?? ""; // deep link from a company tab
+  const [ticker, setTicker] = useState(initial);
   const [d, setD] = useState<Defaults | null>(null);
   const [a, setA] = useState<Assumptions | null>(null);
   const [result, setResult] = useState<DCF | null>(null);
   const { busy, error, run } = useAction();
   const saved = useApi<{ models: { id: number; ticker: string; name: string; created_at: string; value_per_share: number; assumptions: Assumptions }[] }>("/valuation/models");
   const load = () => void run(async () => { const x = await api.get<Defaults>(`/valuation/defaults/${encodeURIComponent(ticker)}`); setD(x); setA(x.assumptions); setResult(null); });
+  useEffect(() => { if (initial) load(); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
   const calc = (next = a) => void run(async () => { if (next) setResult(await api.post<DCF>("/valuation/dcf", { ...next, price: d?.price ?? null })); });
   const pctInput = (value: number, onChange: (v: number) => void, label: string) => (
     <Input inputMode="decimal" aria-label={label} defaultValue={(value * 100).toFixed(2)} key={`${label}-${value}`} className="py-1 text-right"

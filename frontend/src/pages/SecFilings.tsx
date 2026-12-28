@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ExternalLink, Search, Sparkles } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import { cn } from "../lib/format";
@@ -54,7 +55,8 @@ function AnalysisView({ a }: { a: Analysis }) {
 }
 
 function CompanyTab() {
-  const [ticker, setTicker] = useState("AAPL");
+  const initial = useSearchParams()[0].get("ticker")?.toUpperCase() ?? ""; // deep link from a company tab
+  const [ticker, setTicker] = useState(initial || "AAPL");
   const [form, setForm] = useState("");
   const [data, setData] = useState<Filings | null>(null);
   const [facts, setFacts] = useState<Facts | null>(null);
@@ -67,6 +69,7 @@ function CompanyTab() {
     const [f, x] = await Promise.all([api.get<Filings>(`/sec/${encodeURIComponent(t)}/filings`), api.get<Facts>(`/sec/${encodeURIComponent(t)}/financials`).catch(() => null)]);
     setData(f); setFacts(x);
   });
+  useEffect(() => { if (initial) load(); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (f: Filing) => void run(async () => {
     setWorking(f.accession);
     try {

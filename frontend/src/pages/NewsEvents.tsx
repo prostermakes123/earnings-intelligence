@@ -1,5 +1,7 @@
 import { HowItWorks } from "../components/ui";
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { searchSymbols } from "../lib/symbols";
 import { Activity, Archive, CalendarDays, ExternalLink, Newspaper, RefreshCw, Search, Sparkles } from "lucide-react";
 import { api } from "../lib/api";
 import { useDebounced } from "../lib/hooks";
@@ -153,8 +155,8 @@ function StockSearch() {
   useEffect(() => {
     if (!dq) { setHits([]); return; }
     let alive = true;
-    api.get<{ results: SymbolHit[] }>(`/news/symbols?q=${encodeURIComponent(dq)}`)
-      .then((r) => { if (alive) setHits(r.results); })
+    searchSymbols(dq)
+      .then((r) => { if (alive) setHits(r); })
       .catch(() => { if (alive) setHits([]); });
     return () => { alive = false; };
   }, [dq]);
@@ -166,6 +168,8 @@ function StockSearch() {
     catch (e) { setErr(e instanceof Error ? e.message : "Analysis failed."); }
     finally { setBusy(null); }
   }
+  const initial = useSearchParams()[0].get("ticker")?.toUpperCase() ?? ""; // deep link from a company tab
+  useEffect(() => { if (initial) void analyze(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
   function submit(e: FormEvent) {
     e.preventDefault();
     const typed = q.trim().toUpperCase();
