@@ -63,12 +63,19 @@ def market_overview():
 
 
 RANGES = {"1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"}
+INTRADAY_VIEWS = {"1h", "1d", "1w"}
 
 
 @router.get("/markets/chart/{symbol}")
 def chart(symbol: str, range: str = "1y"):
+    if range in INTRADAY_VIEWS:
+        try:
+            data = P.market.get_intraday(_ticker(symbol), range)
+        except P.ProviderError as exc:
+            raise _provider_error(exc)
+        return {"symbol": symbol.upper(), "range": range, "intraday": True, **data}
     if range not in RANGES:
-        raise HTTPException(400, f"range must be one of {sorted(RANGES)}")
+        raise HTTPException(400, f"range must be one of {sorted(RANGES | INTRADAY_VIEWS)}")
     try:
         rows = P.market.get_historical_prices(_ticker(symbol), range)
     except P.ProviderError as exc:

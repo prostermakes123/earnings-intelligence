@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
 import { cn } from "../lib/format";
 import { Button, Input, PageHeader } from "../components/ui";
+import { StockChart } from "../components/StockChart";
 import { Card, Change, DataTable, ErrorBox, LineChartSimple, Note, Unavailable, compact, num, pts, tone, useAction, type Column } from "../components/fi";
 
 interface Row {
@@ -33,19 +34,13 @@ const COLUMNS = (remove: (t: string) => void): Column<Row>[] => [
 ];
 
 export function Detail({ ticker }: { ticker: string }) {
-  const [range, setRange] = useState("1y");
-  const chart = useApi<{ prices: { date: string; adj_close: number }[] }>(`/markets/chart/${encodeURIComponent(ticker)}?range=${range}`);
   const news = useApi<{ articles: { headline: string; source: string; url: string; published_at: string }[] }>(`/markets/news/${encodeURIComponent(ticker)}`);
-  const first = chart.data?.prices[0]?.adj_close, last = chart.data?.prices.at(-1)?.adj_close;
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <Card title={`${ticker} performance`} subtitle={first && last ? `Total return over ${range} (adjusted): ${((last / first - 1) * 100).toFixed(1)}%` : "Adjusted closes"}
-        action={<div className="flex gap-1">{["1mo", "6mo", "1y", "5y"].map((r) => <button key={r} type="button" onClick={() => setRange(r)} className={cn("rounded border px-1.5 text-[12px]", r === range ? "border-accent text-ink" : "border-line text-muted")}>{r}</button>)}</div>}>
-        {chart.error ? <ErrorBox message={chart.error} /> : <LineChartSimple data={chart.data?.prices ?? []} series={[{ key: "adj_close", name: ticker }]} height={220} yFormat={(v) => num(v, 2)} />}
-      </Card>
+      <StockChart ticker={ticker} />
       <Card title={`${ticker} news`} subtitle="Last 7 days · publication times">
         {news.error ? <ErrorBox message={news.error} /> : !news.data ? <div className="skeleton h-24 rounded" /> : news.data.articles.length === 0 ? <Unavailable>No articles returned by the news provider.</Unavailable> : (
-          <div className="max-h-[230px] space-y-1.5 overflow-y-auto">{news.data.articles.map((a) => (
+          <div className="max-h-[460px] space-y-1.5 overflow-y-auto">{news.data.articles.map((a) => (
             <a key={a.url} href={a.url} target="_blank" rel="noreferrer" className="block text-[12px] text-ink hover:text-accent">{a.headline} <span className="text-faint">· {a.source} · {new Date(a.published_at).toLocaleString()}</span></a>
           ))}</div>
         )}

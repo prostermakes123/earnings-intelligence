@@ -143,8 +143,8 @@ class YahooFinnhubMarketData:
         # Header, not ?token=: request URLs end up in logs.
         return _get("finnhub", f"https://finnhub.io/api/v1{path}", params=params, headers={"X-Finnhub-Token": FINNHUB_API_KEY}).json()
 
-    def _chart(self, symbol: str, range_: str) -> dict:
-        response = _get("yahoo", self.CHART.format(symbol=symbol), params={"range": range_, "interval": "1d", "events": "div,splits"})
+    def _chart(self, symbol: str, range_: str, interval: str = "1d") -> dict:
+        response = _get("yahoo", self.CHART.format(symbol=symbol), params={"range": range_, "interval": interval, "events": "div,splits"})
         result = (response.json().get("chart") or {}).get("result")
         if not result:
             raise ProviderError(f"No Yahoo data for {symbol}")
@@ -211,6 +211,26 @@ class YahooFinnhubMarketData:
                     by_date[day]["split_ratio"] = split["numerator"] / split["denominator"]
             return list(by_date.values())
         return cached(f"history:{symbol}:{period}", timedelta(hours=6), "yahoo", fetch)
+
+    # view -> (Yahoo range, bar interval). Regular session only; "1h" is the last 60 minutes of the latest session.
+    INTRADAY = {"1h": ("1d", "1m"), "1d": ("1d", "2m"), "1w": ("5d", "15m")}
+
+    def get_intraday(self, symbol: str, view: str) -> dict:
+        """Intraday bars oldest-first (`date` is an ISO timestamp) plus the close before the window, for the 1H/1D/1W charts."""
+        range_, interval = self.INTRADAY[view]
+        def fetch():
+            node = self._chart(symbol, range_, interval)
+            quote = (node.get("indicators", {}).get("quote") or [{}])[0]
+            closes, volumes = quote.get("close") or [], quote.get("volume") or []
+            rows = [{"ts": ts, "close": float(closes[i]), "volume": _num(volumes[i] if i < len(volumes) else None) or 0.0}
+                    for i, ts in enumerate(node.get("timestamp") or []) if i < len(closes) and closes[i] is not None]
+            if view == "1h" and rows:
+                rows = [r for r in rows if r["ts"] >= rows[-1]["ts"] - 3600]
+            for r in rows:
+                r["date"] = datetime.fromtimestamp(r.pop("ts"), tz=timezone.utc).isoformat()
+                r["adj_close"] = r["close"]
+            return {"prices": rows, "previous_close": _num(node["meta"].get("chartPreviousClose"))}
+        return cached(f"intraday:{symbol}:{view}", timedelta(minutes=1), "yahoo", fetch)
 
     def get_company_profile(self, symbol: str) -> dict:
         return cached(f"profile:{symbol}", timedelta(days=7), "finnhub", lambda: self._finnhub("/stock/profile2", {"symbol": symbol}))
