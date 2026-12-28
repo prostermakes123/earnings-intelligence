@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useDebounced } from "../lib/hooks";
+import { searchSymbols, type SymbolHit } from "../lib/symbols";
 import { cn } from "../lib/format";
 import { CommandPalette, type Command } from "./CommandPalette";
 
@@ -83,8 +84,6 @@ function Logo() {
   );
 }
 
-interface SymbolHit { symbol: string; name: string; type: string }
-const symbolCache = new Map<string, SymbolHit[]>(); // per-session: repeat queries cost no Finnhub calls
 const TICKER_RE = /^[A-Za-z][A-Za-z.\-]{0,9}$/;
 
 function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
@@ -115,11 +114,9 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
     setActive(0);
     setError(null);
     if (!debounced) { setResults([]); return; }
-    const hit = symbolCache.get(debounced.toLowerCase());
-    if (hit) { setResults(hit); return; }
     setLoading(true);
-    api.get<{ results: SymbolHit[] }>(`/news/symbols?q=${encodeURIComponent(debounced)}`)
-      .then((payload) => { symbolCache.set(debounced.toLowerCase(), payload.results); if (alive) setResults(payload.results); })
+    searchSymbols(debounced)
+      .then((hits) => { if (alive) setResults(hits); })
       .catch((e: Error) => { if (alive) { setResults([]); setError(e.message); } })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
