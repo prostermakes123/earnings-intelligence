@@ -1,0 +1,62 @@
+import { useApi } from "../lib/hooks";
+import { Card, Change, DataTable, ErrorBox, compact, num, pts, tone, type Column } from "../components/fi";
+import { Detail } from "./Watchlists";
+
+interface Quote { name: string; price: number | null; change: number | null; change_pct: number | null; currency: string; as_of: string; source: string }
+interface Profile { name?: string; exchange?: string; finnhubIndustry?: string; logo?: string; weburl?: string; ipo?: string }
+interface QuoteDetail { quote: Quote; profile: Profile | null; metrics: Record<string, number | null> | null; fundamentals_error?: string }
+interface Quarter { period: string; eps_actual: number | null; eps_estimate: number | null; eps_surprise_pct: number | null; eps_qoq_change_pct: number | null }
+
+const STATS: [label: string, key: string, fmt: (v: number | null) => string][] = [
+  ["Market cap", "market_cap", (v) => compact(v, "$")], ["P/E", "pe", (v) => num(v, 1)], ["Forward P/E", "forward_pe", (v) => num(v, 1)],
+  ["P/S", "ps", (v) => num(v, 1)], ["EPS (TTM)", "eps_ttm", (v) => num(v, 2)], ["Revenue growth", "revenue_growth", (v) => pts(v, 1, true)],
+  ["Operating margin", "operating_margin", (v) => pts(v)], ["Net margin", "net_margin", (v) => pts(v)], ["Dividend yield", "dividend_yield", (v) => pts(v, 2)],
+  ["Beta", "beta", (v) => num(v, 2)], ["52-week high", "high_52w", (v) => num(v, 2)], ["52-week low", "low_52w", (v) => num(v, 2)],
+];
+
+const EPS_COLUMNS: Column<Quarter>[] = [
+  { key: "period", label: "Quarter ending", render: (q) => q.period },
+  { key: "actual", label: "EPS", align: "right", render: (q) => num(q.eps_actual) },
+  { key: "estimate", label: "Estimate", align: "right", render: (q) => num(q.eps_estimate) },
+  { key: "surprise", label: "Surprise", align: "right", render: (q) => <span className={tone(q.eps_surprise_pct)}>{pts(q.eps_surprise_pct, 1, true)}</span> },
+];
+
+/** Any US-listed ticker: live quote, fundamentals, chart, news and recent EPS. Rendered by Layout's company tabs, kept mounted while open. */
+export default function Stock({ ticker }: { ticker: string }) {
+  const d = useApi<QuoteDetail>(`/markets/quote/${encodeURIComponent(ticker)}`);
+  const eps = useApi<{ quarters: Quarter[]; note: string }>(`/earnings/history/${encodeURIComponent(ticker)}`);
+  const q = d.data?.quote, p = d.data?.profile, m = d.data?.metrics;
+  if (d.error) return <ErrorBox message={`Couldn't load ${ticker}: ${d.error}`} />;
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-3">
+          {p?.logo && <img src={p.logo} alt="" className="h-10 w-10 rounded-lg bg-white object-contain p-1" />}
+          <div>
+            <h1 className="font-display text-[28px] leading-tight text-ink">{p?.name ?? q?.name ?? ticker}</h1>
+            <p className="text-[13px] text-muted"><span className="num font-semibold text-ink">{ticker}</span>{p?.exchange && ` · ${p.exchange}`}{p?.finnhubIndustry && ` · ${p.finnhubIndustry}`}</p>
+          </div>
+        </div>
+        {q ? (
+          <div className="text-right">
+            <div className="num text-[28px] font-semibold text-ink">{num(q.price)} <span className="text-[13px] font-normal text-muted">{q.currency}</span></div>
+            <div className="text-[13px]"><Change value={q.change_pct} /> <span className={tone(q.change)}>({q.change != null && q.change > 0 ? "+" : ""}{num(q.change)})</span>
+              <span className="ml-2 text-faint" title={q.source}>as of {new Date(q.as_of).toLocaleString()}</span></div>
+          </div>
+        ) : <div className="skeleton h-14 w-48 rounded" />}
+      </header>
+      <Card title="Key figures" subtitle="Finnhub fundamentals; percentages are trailing twelve months">
+        {d.data?.fundamentals_error ? <ErrorBox message={d.data.fundamentals_error} /> : !m ? <div className="skeleton h-20 rounded" /> : (
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+            {STATS.map(([label, key, fmt]) => <div key={key}><dt className="text-[12px] text-muted">{label}</dt><dd className="num text-[14px] font-medium text-ink">{fmt(m[key] ?? null)}</dd></div>)}
+          </dl>
+        )}
+      </Card>
+      <Detail ticker={ticker} />
+      <Card title="Recent earnings" subtitle={eps.data?.note ?? "EPS vs analyst estimates (Finnhub)"} bodyClass="p-0">
+        {eps.error ? <div className="p-4"><ErrorBox message={eps.error} /></div> : !eps.data ? <div className="skeleton m-4 h-24 rounded" /> :
+          <DataTable rows={eps.data.quarters} columns={EPS_COLUMNS} rowKey={(r) => r.period} empty="No reported quarters from Finnhub." />}
+      </Card>
+    </div>
+  );
+}

@@ -55,6 +55,8 @@ export default function App() {
         <Route path="historical" element={<Historical />} />
         <Route path="settings" element={<Settings />} />
         {/* Research tools from the original transcript-analysis app */}
+        {/* Rendered by Layout as kept-alive company tabs, not via <Outlet>. */}
+        <Route path="stock/:ticker" element={null} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:ticker" element={<CompanyProfile />} />
         <Route path="analyzer" element={<Analyzer />} />

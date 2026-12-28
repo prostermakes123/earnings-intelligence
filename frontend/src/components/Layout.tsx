@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -10,12 +10,14 @@ import {
   CalendarClock,
   FileText,
   FlaskConical,
+  Home,
   Globe2,
   Landmark,
   LayoutDashboard,
   ListChecks,
   Menu,
   Newspaper,
+  Plus,
   Search,
   Settings as SettingsIcon,
   SlidersHorizontal,
@@ -23,9 +25,10 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useDebounced } from "../lib/hooks";
-import type { CompanyRow } from "../lib/types";
 import { cn } from "../lib/format";
 import { CommandPalette, type Command } from "./CommandPalette";
+
+const Stock = lazy(() => import("../pages/Stock"));
 
 const NAV_GROUPS: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; also?: string[] }[] }[] = [
   { label: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard, end: true }] },
@@ -80,12 +83,18 @@ function Logo() {
   );
 }
 
+interface SymbolHit { symbol: string; name: string; type: string }
+const symbolCache = new Map<string, SymbolHit[]>(); // per-session: repeat queries cost no Finnhub calls
+const TICKER_RE = /^[A-Za-z][A-Za-z.\-]{0,9}$/;
+
 function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [results, setResults] = useState<CompanyRow[]>([]);
+  const [results, setResults] = useState<SymbolHit[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const debounced = useDebounced(query, 200);
+  const [active, setActive] = useState(0);
+  const debounced = useDebounced(query.trim(), 250);
   const navigate = useNavigate();
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,25 +112,17 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
 
   useEffect(() => {
     let alive = true;
-    if (!debounced.trim()) {
-      setResults([]);
-      return;
-    }
+    setActive(0);
+    setError(null);
+    if (!debounced) { setResults([]); return; }
+    const hit = symbolCache.get(debounced.toLowerCase());
+    if (hit) { setResults(hit); return; }
     setLoading(true);
-    api
-      .get<{ companies: CompanyRow[] }>(`/companies?q=${encodeURIComponent(debounced.trim())}`)
-      .then((payload) => {
-        if (alive) setResults(payload.companies.slice(0, 6));
-      })
-      .catch(() => {
-        if (alive) setResults([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
+    api.get<{ results: SymbolHit[] }>(`/news/symbols?q=${encodeURIComponent(debounced)}`)
+      .then((payload) => { symbolCache.set(debounced.toLowerCase(), payload.results); if (alive) setResults(payload.results); })
+      .catch((e: Error) => { if (alive) { setResults([]); setError(e.message); } })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
   }, [debounced]);
 
   useEffect(() => {
@@ -132,28 +133,44 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!query.trim()) return;
-    navigate(`/companies?q=${encodeURIComponent(query.trim())}`);
+  function openTicker(symbol: string, name?: string) {
+    navigate(`/stock/${encodeURIComponent(symbol.toUpperCase())}`, { state: { name } });
     setOpen(false);
+    setQuery("");
+    inputRef.current?.blur();
     onNavigate?.();
   }
 
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const pick = results[active];
+    if (pick) openTicker(pick.symbol, pick.name);
+    else if (TICKER_RE.test(query.trim())) openTicker(query.trim());
+  }
+
+  const listId = onNavigate ? "symbol-results-m" : "symbol-results";
+  const showList = open && query.trim().length > 0;
   return (
     <div ref={boxRef} className="relative w-full max-w-md">
-      <form onSubmit={submit}>
+      <form onSubmit={submit} role="search">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
         <input
           ref={inputRef}
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setOpen(true);
-          }}
+          onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
-          placeholder="Search a ticker or company"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") { event.preventDefault(); setActive((i) => Math.min(i + 1, results.length - 1)); }
+            else if (event.key === "ArrowUp") { event.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+            else if (event.key === "Escape") setOpen(false);
+          }}
+          placeholder="Search any US stock or ETF"
           aria-label="Search companies"
+          role="combobox"
+          aria-expanded={showList}
+          aria-controls={listId}
+          aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
+          autoComplete="off"
           className="h-9 w-full rounded-lg border border-line bg-surface/80 pr-14 text-[12.5px] text-ink placeholder:text-faint focus-ring transition-colors"
           style={{ paddingLeft: 34 }}
         />
@@ -161,37 +178,67 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
           /
         </kbd>
       </form>
-      {open && query.trim() && (
+      {showList && (
         <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-lg border border-line bg-[#1A1C1F] shadow-2xl">
-          {loading && <div className="px-3 py-3 text-[12px] text-muted">Searching…</div>}
-          {!loading && results.length === 0 && (
-            <div className="px-3 py-3 text-[12px] text-muted">No tracked company matches “{query.trim()}”.</div>
+          {loading && results.length === 0 && <div className="px-3 py-3 text-[12px] text-muted">Searching US-listed securities…</div>}
+          {error && <div className="px-3 py-3 text-[12px] text-neg">{error}</div>}
+          {!loading && !error && results.length === 0 && debounced && (
+            <div className="px-3 py-3 text-[12px] text-muted">No US-listed match for “{query.trim()}”.</div>
           )}
-          {results.map((row) => (
-            <button
-              key={row.ticker}
-              onClick={() => {
-                navigate(`/companies/${row.ticker}`);
-                setOpen(false);
-                setQuery("");
-                onNavigate?.();
-              }}
-              className="flex w-full items-center justify-between gap-3 border-b border-line-soft px-3 py-2 text-left last:border-0 hover:bg-white/[0.04]"
-            >
-              <span className="flex items-center gap-2.5">
-                <span className="num rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] font-semibold text-ink">
-                  {row.ticker}
-                </span>
-                <span className="truncate text-[12px] text-muted">{row.company}</span>
-              </span>
-              <span className={cn("num text-[12px]", row.score === null ? "text-faint" : row.score > 0 ? "text-pos" : row.score < 0 ? "text-neg" : "text-neu")}>
-                {row.score === null ? "—" : `${row.score > 0 ? "+" : ""}${row.score.toFixed(2)}`}
-              </span>
-            </button>
-          ))}
+          <ul id={listId} role="listbox" aria-label="Matching securities">
+            {results.map((row, i) => (
+              <li
+                key={row.symbol}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(event) => { event.preventDefault(); openTicker(row.symbol, row.name); }}
+                className={cn("flex cursor-pointer items-center gap-2.5 border-b border-line-soft px-3 py-2 last:border-0", i === active && "bg-white/[0.06]")}
+              >
+                <span className="num rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] font-semibold text-ink">{row.symbol}</span>
+                <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{row.name}</span>
+                <span className="shrink-0 text-[12px] text-faint">{row.type}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>
+  );
+}
+
+const STOCK_RE = /^\/stock\/([A-Za-z.\-]{1,10})\/?$/;
+const readTabs = (): string[] => { try { return JSON.parse(localStorage.getItem("fi.tabs") ?? "[]"); } catch { return []; } };
+
+/** Browser-style tab strip: the page you came from, then one tab per open company. */
+function CompanyTabs({ tabs, names, active, home, onClose }: { tabs: string[]; names: Record<string, string>; active: string | null; home: string; onClose: (t: string) => void }) {
+  const homeLabel = [...COMMANDS].filter((c) => c.to === "/" ? home === "/" : home.startsWith(c.to)).sort((a, b) => b.to.length - a.to.length)[0]?.label ?? "Back";
+  const tab = "group flex h-9 shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3 text-[12.5px] transition-colors";
+  return (
+    <nav aria-label="Open companies" className="flex items-end gap-1 overflow-x-auto px-4 pt-1.5 [scrollbar-width:none] md:px-6">
+      <Link to={home} aria-current={!active ? "page" : undefined} className={cn(tab, !active ? "border-line bg-base text-ink" : "border-transparent text-muted hover:bg-white/[0.04] hover:text-ink")}>
+        <Home size={13} /> {homeLabel}
+      </Link>
+      {tabs.map((t) => (
+        <div key={t} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(t); } }}
+          className={cn(tab, "w-[190px] pr-1.5", t === active ? "border-line bg-base text-ink" : "border-transparent text-muted hover:bg-white/[0.04] hover:text-ink")}>
+          <Link to={`/stock/${t}`} aria-current={t === active ? "page" : undefined} title={names[t] ? `${t} · ${names[t]}` : t} className="flex min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline">
+            <span className="num font-semibold">{t}</span>
+            {names[t] && <span className="truncate text-faint">{names[t]}</span>}
+          </Link>
+          <button type="button" onClick={() => onClose(t)} aria-label={`Close ${t}`}
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-faint hover:bg-white/[0.08] hover:text-ink">
+            <X size={12} />
+          </button>
+        </div>
+      ))}
+      <button type="button" aria-label="Open another company"
+        onClick={() => [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Search companies"]')].find((el) => el.offsetParent)?.focus()}
+        className="mb-1 ml-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white/[0.06] hover:text-ink">
+        <Plus size={14} />
+      </button>
+    </nav>
   );
 }
 
@@ -251,10 +298,34 @@ export function Layout() {
   const [drawer, setDrawer] = useState(false);
   const [unread, setUnread] = useState(0);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     setDrawer(false);
   }, [location.pathname]);
+
+  const activeStock = location.pathname.match(STOCK_RE)?.[1].toUpperCase() ?? null;
+  const [tabs, setTabs] = useState<string[]>(readTabs);
+  const [names, setNames] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem("fi.tabnames") ?? "{}"); } catch { return {}; } });
+  const [home, setHome] = useState("/");
+  // Only tabs opened this session are mounted (then kept mounted), so restored tabs don't all fetch at startup.
+  const mounted = useRef(new Set<string>());
+  if (activeStock) mounted.current.add(activeStock);
+  useEffect(() => {
+    if (!activeStock) { setHome(location.pathname + location.search); return; }
+    setTabs((t) => (t.includes(activeStock) ? t : [...t, activeStock]));
+    const name = (location.state as { name?: string } | null)?.name;
+    if (name) setNames((n) => ({ ...n, [activeStock]: name }));
+  }, [activeStock, location.pathname, location.search, location.state]);
+  useEffect(() => { localStorage.setItem("fi.tabs", JSON.stringify(tabs)); }, [tabs]);
+  useEffect(() => { localStorage.setItem("fi.tabnames", JSON.stringify(names)); }, [names]);
+  function closeTab(t: string) {
+    const i = tabs.indexOf(t), rest = tabs.filter((x) => x !== t);
+    mounted.current.delete(t);
+    setTabs(rest);
+    if (t === activeStock) navigate(rest[i] ? `/stock/${rest[i]}` : rest[i - 1] ? `/stock/${rest[i - 1]}` : home);
+  }
+  const shown = activeStock && !tabs.includes(activeStock) ? [...tabs, activeStock] : tabs;
 
   useEffect(() => {
     let alive = true;
@@ -333,11 +404,15 @@ export function Layout() {
           <div className="border-t border-line-soft px-4 py-2 sm:hidden">
             <SearchBox />
           </div>
+          {shown.length > 0 && <CompanyTabs tabs={shown} names={names} active={activeStock} home={home} onClose={closeTab} />}
         </header>
 
         <main id="main" tabIndex={-1} className="mx-auto max-w-[1560px] outline-none px-4 py-6 md:px-6 lg:py-7">
           <Suspense fallback={<div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>}>
-            <Outlet />
+            {!activeStock && <Outlet />}
+            {shown.filter((t) => mounted.current.has(t)).map((t) => (
+              <div key={t} hidden={t !== activeStock}><Stock ticker={t} /></div>
+            ))}
           </Suspense>
         </main>
 

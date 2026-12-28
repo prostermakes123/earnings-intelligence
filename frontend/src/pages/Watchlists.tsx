@@ -32,7 +32,7 @@ const COLUMNS = (remove: (t: string) => void): Column<Row>[] => [
   { key: "remove", label: "", render: (r) => <button type="button" aria-label={`Remove ${r.ticker}`} onClick={(e) => { e.stopPropagation(); remove(r.ticker); }} className="text-faint hover:text-neg"><Trash2 size={13} /></button> },
 ];
 
-function Detail({ ticker }: { ticker: string }) {
+export function Detail({ ticker }: { ticker: string }) {
   const [range, setRange] = useState("1y");
   const chart = useApi<{ prices: { date: string; adj_close: number }[] }>(`/markets/chart/${encodeURIComponent(ticker)}?range=${range}`);
   const news = useApi<{ articles: { headline: string; source: string; url: string; published_at: string }[] }>(`/markets/news/${encodeURIComponent(ticker)}`);

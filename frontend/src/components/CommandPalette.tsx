@@ -30,7 +30,7 @@ export function CommandPalette({ commands }: { commands: Command[] }) {
     const q = query.trim().toLowerCase();
     const pages = q ? commands.filter((c) => `${c.label} ${c.group}`.toLowerCase().includes(q)) : commands;
     const ticker = query.trim().toUpperCase();
-    const lookup: Command[] = /^[A-Z.\-]{1,6}$/.test(ticker) ? [{ label: `Look up ${ticker}`, to: `/companies?q=${encodeURIComponent(ticker)}`, group: "Company" }] : [];
+    const lookup: Command[] = /^[A-Z.\-]{1,6}$/.test(ticker) ? [{ label: `Look up ${ticker}`, to: `/stock/${encodeURIComponent(ticker)}`, group: "Company" }] : [];
     return [...pages, ...lookup];
   }, [query, commands]);
 
