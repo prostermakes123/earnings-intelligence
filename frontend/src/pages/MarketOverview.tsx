@@ -55,7 +55,7 @@ export default function MarketOverview() {
         </Card>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card title="Treasury yields" subtitle={o.data?.notes.yields} bodyClass="p-0">{o.data ? <QuoteTable rows={o.data.yields} yields onPick={setSymbol} selected={symbol} /> : <div className="skeleton m-4 h-32 rounded" />}</Card>
+        <Card title="Treasury yields" subtitle="Yield in percent" bodyClass="p-0">{o.data ? <QuoteTable rows={o.data.yields} yields onPick={setSymbol} selected={symbol} /> : <div className="skeleton m-4 h-32 rounded" />}</Card>
         <Card title="Sector performance (SPDR sector ETFs)" subtitle="Today, best to worst" bodyClass="p-0">{o.data ? <QuoteTable rows={sectors} onPick={setSymbol} selected={symbol} /> : <div className="skeleton m-4 h-40 rounded" />}</Card>
       </div>
       <Note>{o.data?.notes.delay} For the full yield curve and economic data, see Economy.</Note>

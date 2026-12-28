@@ -82,8 +82,8 @@ function EarningsWidget() {
   const big = (recent.data?.events ?? []).filter((e) => Math.abs(surprise(e) ?? 0) >= 0.05);
   const guidance = (recent.data?.events ?? []).filter((e) => e.synthesis?.guidance_comparison?.new_guidance);
   return (
-    <Card title="Earnings overview" subtitle={`Last 7 days: companies over USD ${((recent.data?.market_cap_floor ?? 2e11) / 1e9).toFixed(0)}B. Next 7 days: over USD ${((upcoming.data?.market_cap_floor ?? 3e11) / 1e9).toFixed(0)}B`}
-      action={<Link to="/earnings" className="text-[12px] text-accent hover:underline">Open</Link>}>
+    <Card title="Earnings overview" subtitle={`Last 7 days: $${((recent.data?.market_cap_floor ?? 2e11) / 1e9).toFixed(0)}B+ companies. Next 7 days: $${((upcoming.data?.market_cap_floor ?? 3e11) / 1e9).toFixed(0)}B+`}
+      action={<Link to="/earnings" className="text-[12px] text-accent hover:underline">All earnings</Link>}>
       {recent.error ? <ErrorBox message={recent.error} /> : !recent.data ? <Loading /> : (
         <div className="space-y-3 text-[12px]">
           <div><div className="label mb-1">Recent announcements</div>
@@ -124,7 +124,7 @@ function NewsWidget({ watchlistId }: { watchlistId: number | null }) {
     </a>
   ));
   return (
-    <Card title="News overview" action={<Link to="/news" className="text-[12px] text-accent hover:underline">Open</Link>}>
+    <Card title="News overview" action={<Link to="/news" className="text-[12px] text-accent hover:underline">All news</Link>}>
       <div className="space-y-3">
         <div><div className="label mb-1">AI market summary</div>
           {brief.data?.ai_summary ? <p className="max-w-[72ch] text-[12px] leading-relaxed text-muted"><span className="font-medium text-ink">As of {new Date(brief.data.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.</span> {brief.data.ai_summary.summary} <span className="text-faint" title={brief.data.ai_summary.model}>AI-generated.</span></p>
@@ -144,7 +144,7 @@ function MacroWidget() {
   const m = useApi<{ indicators: Indicator[] }>("/macro/snapshot?compact=true");
   const pick = ["CPIAUCSL", "PCEPI", "FEDFUNDS", "A191RL1Q225SBEA", "UNRATE", "DGS10", "DGS2", "T10Y2Y"];
   return (
-    <Card title="Economy" subtitle="FRED · observation dates shown" action={<Link to="/macro" className="text-[12px] text-accent hover:underline">Open</Link>}>
+    <Card title="Economy" subtitle="FRED · observation dates shown" action={<Link to="/macro" className="text-[12px] text-accent hover:underline">Full economy data</Link>}>
       {m.error ? <ErrorBox message={m.error} /> : !m.data ? <Loading /> : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {pick.map((id) => {

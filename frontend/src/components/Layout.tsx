@@ -181,7 +181,7 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
           className="h-9 w-full rounded-lg border border-line bg-surface/80 pr-14 text-[12.5px] text-ink placeholder:text-faint focus-ring transition-colors"
           style={{ paddingLeft: 34 }}
         />
-        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-line bg-white/[0.03] px-1.5 py-0.5 text-[12px] text-faint">
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden [@media(pointer:fine)]:block -translate-y-1/2 rounded border border-line bg-white/[0.03] px-1.5 py-0.5 text-[12px] text-faint">
           /
         </kbd>
       </form>

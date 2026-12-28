@@ -190,7 +190,7 @@ export function StatCard({
         <span className="label">{label}</span>
         {icon && <span className="text-faint">{icon}</span>}
       </div>
-      <div className={cn("figure mt-2 text-[28px] leading-none", valueTone)}>{value}</div>
+      <div className={cn("figure mt-2 text-[24px] leading-none", valueTone)}>{value}</div>
       {sub && <div className="mt-2 text-[12px] text-muted">{sub}</div>}
     </div>
   );
@@ -288,7 +288,7 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...props} className={cn(inputClasses, "appearance-none pr-8", className)}>
+    <select {...props} className={cn(inputClasses, "select-chevron appearance-none pr-8", className)}>
       {children}
     </select>
   );

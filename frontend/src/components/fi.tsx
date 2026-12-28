@@ -69,7 +69,7 @@ export function Card({ title, subtitle, action, children, className, footer, bod
 }
 
 export function Unavailable({ children }: { children: ReactNode }) {
-  return <div className="rounded-md border border-dashed border-line px-3 py-4 text-center text-[12px] text-muted">{children}</div>;
+  return <p className="py-4 text-center text-[13px] text-muted">{children}</p>;
 }
 
 export function ErrorBox({ message }: { message: string | null | undefined }) {
@@ -242,6 +242,13 @@ export function DataTable<T>({ rows, columns, rowKey, storageKey, searchText, in
 
 // First series is the house green; the rest stay clear of the loss colour.
 export const PALETTE = ["#00C805", "#8FAFD6", "#F5B700", "#A493D6", "#6FBFA8", "#D58BB0", "#9BA0A6", "#5BE35E"];
+// ISO dates on axes read as "Dec 3" (or "Dec 2025" across years); anything else is left as is.
+const shortDate = (v: unknown) => {
+  const s = String(v);
+  if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
+  const d = new Date(s.length === 10 ? `${s}T12:00:00` : s);
+  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { month: "short", day: "numeric" } : { month: "short", year: "numeric" });
+};
 const axis = { fill: "#9BA0A6", fontSize: 11.5, fontFamily: "IBM Plex Sans, sans-serif" };
 
 export function LineChartSimple({ data, xKey = "date", series, height = 260, yFormat = (v: number) => String(v), zero = false, legend = true }: {
@@ -254,7 +261,7 @@ export function LineChartSimple({ data, xKey = "date", series, height = 260, yFo
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="#1A1C1F" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} minTickGap={40} />
+          <XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} minTickGap={40} tickFormatter={shortDate} />
           <YAxis tick={axis} axisLine={false} tickLine={false} width={64} domain={["auto", "auto"]} tickFormatter={(v) => yFormat(Number(v))} />
           <Tooltip content={<ChartTooltip formatter={(v: number) => yFormat(Number(v))} />} />
           {zero && <ReferenceLine y={0} stroke="#3A3E43" strokeDasharray="2 3" />}

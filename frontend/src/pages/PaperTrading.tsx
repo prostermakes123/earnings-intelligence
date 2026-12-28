@@ -107,7 +107,7 @@ export default function PaperTrading() {
       ]} />
       <ErrorBox message={account.error} />
       {a && <Controls a={a} onDone={bump} />}
-      <div className="overflow-x-auto"><Tabs panelId="paper-panel" tabs={[...TABS]} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
+      <div className="overflow-x-auto [mask-image:linear-gradient(to_right,black_85%,transparent)] md:[mask-image:none]"><Tabs panelId="paper-panel" tabs={[...TABS]} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
       <TabPanel id="paper-panel" value={tab}>
       {tab === "overview" && a && <Overview a={a} v={v} />}
       {tab === "positions" && <Positions v={v} />}
@@ -198,7 +198,7 @@ function Overview({ a, v }: { a: Account; v: number }) {
             ["Unrealized P/L", money(a.unrealized_pl), a.unrealized_pl],
             ["Realized P/L", money(a.realized_pl), a.realized_pl],
             ["Fees paid", money(a.fees_paid), null],
-            ["Can still invest", money(a.deployable_under_limits), `${pct(a.concentration.invested)} invested`],
+            ["Can still invest", money(a.deployable_under_limits), `${pct(a.concentration.invested)} invested; the rest is held back by the max-invested limit`],
           ] as [string, string, number | string | null][]).map(([label, value, extra]) => (
             <div key={label} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2">
               <dt className="text-[13px] text-muted">{label}</dt>
