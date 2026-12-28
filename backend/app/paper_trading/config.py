@@ -55,8 +55,8 @@ DEFAULTS = {**{k: v[0] for k, v in NUMERIC.items()}, **BOOLEAN, **TEXT}
 AGGRESSIVE_FIXED = {"margin": False, "short_selling": False, "options_trading": "long calls and puts only (the most a trade can lose is its premium)",
                     "selling_options": False, "execution": "simulated", "currency": "USD"}
 AGGRESSIVE_NUMERIC = {
-    "scan_interval_minutes": (10, 2, 120),
-    "monitor_interval_seconds": (60, 15, 3600),
+    "scan_interval_minutes": (1, 1, 120),                 # every minute: the scheduler ticks every 15 s
+    "monitor_interval_seconds": (15, 15, 3600),
     "risk_per_trade_pct": (0.03, 0.005, 0.10),          # option premium paid per trade, as a fraction of equity
     "max_position_pct": (0.08, 0.01, 0.30),             # largest single position at entry
     "max_options_premium_pct": (0.40, 0.05, 0.90),      # total premium at risk across open options
