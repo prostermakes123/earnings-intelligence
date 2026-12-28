@@ -1,7 +1,7 @@
 import { announce } from "../lib/announce";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Download, OctagonX, Pause, Play, RefreshCw, RotateCcw, Square } from "lucide-react";
+import { ChevronRight, Download, OctagonX, Pause, Play, RefreshCw, RotateCcw, Square } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
@@ -131,6 +131,13 @@ function StateBadge({ agent }: { agent: Agent }) {
   );
 }
 
+// One relative format for the status line; exact time in the tooltip.
+const ago = (iso: string | null) => {
+  if (!iso) return "never";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+};
+
 function Controls({ a, onDone }: { a: Account; onDone: () => void }) {
   const { busy, error, run } = useAction();
   const s = a.agent.state;
@@ -150,7 +157,7 @@ function Controls({ a, onDone }: { a: Account; onDone: () => void }) {
         {s !== "STOPPED" && <Button size="sm" variant="ghost" loading={busy} onClick={() => void act("stop", { title: "Stop the agent?", message: "The agent stops scanning and trading until you start it again.", confirmLabel: "Stop agent",
             details: ["Pending buy orders are cancelled.", "Open positions are kept.", "Their stop-loss and take-profit orders stay on file but are not acted on while stopped."] })}><Square size={12} /> Stop</Button>}
         <span className="text-[12px] text-faint sm:ml-2">
-          {a.agent.cycle_running ? "Cycle running. " : ""}Last cycle {when(a.agent.last_cycle_at)}, scans every {a.agent.scan_interval_minutes} min. Now {a.agent.market.time_et}.
+          {a.agent.cycle_running ? "Cycle running. " : ""}<span title={a.agent.last_cycle_at ? new Date(a.agent.last_cycle_at).toLocaleString() : undefined}>Last cycle {ago(a.agent.last_cycle_at)}</span> · scans every {a.agent.scan_interval_minutes} min · market time {a.agent.market.time_et.slice(11)} ET
         </span>
         <Button size="sm" variant="danger" className="ml-auto" loading={busy} disabled={halted} title={halted ? "Already halted" : undefined}
           onClick={() => void act("emergency-stop", { title: "Emergency stop?", message: "Halts all agent activity immediately.", confirmLabel: "Emergency stop", danger: true,
@@ -539,7 +546,7 @@ function Activity({ v }: { v: number }) {
 
 const GROUPS: { title: string; keys: string[]; note?: string }[] = [
   { title: "Risk limits", keys: ["max_position_pct", "max_sector_pct", "max_invested_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_open_positions", "stop_atr_multiple", "take_profit_atr_multiple"],
-    note: "Percent values are fractions: 0.10 = 10%." },
+ },
   { title: "Execution simulation", keys: ["commission_per_share", "commission_min", "half_spread_bps", "slippage_bps", "max_participation", "entry_limit_offset_bps", "stale_price_minutes"] },
   { title: "Schedule and filters", keys: ["scan_interval_minutes", "monitor_interval_seconds", "trade_start_minutes_after_open", "trade_stop_minutes_before_close", "max_new_orders_per_cycle",
     "min_avg_dollar_volume", "min_order_value", "vix_risk_off", "rejection_cooldown_minutes"] },
@@ -547,7 +554,7 @@ const GROUPS: { title: string; keys: string[]; note?: string }[] = [
 ];
 // Plain label and a one-line explanation for each setting key.
 const SETTING_HELP: Record<string, [string, string]> = {
-  max_position_pct: ["Max size of one position", "Share of equity a single stock may take (0.10 = 10%)."],
+  max_position_pct: ["Max size of one position", "Share of equity a single stock may take."],
   max_sector_pct: ["Max exposure to one sector", "Share of equity across one sector."],
   max_invested_pct: ["Max invested overall", "The rest always stays in cash."],
   risk_per_trade_pct: ["Risk per trade", "Equity lost if a trade hits its stop-loss."],
@@ -577,80 +584,170 @@ const SETTING_HELP: Record<string, [string, string]> = {
 const BOOLS: Record<string, string> = { require_ai_review: "Require a supporting AI review before any entry", regime_filter: "Block entries when the market regime is risk-off",
   fractional_shares: "Allow fractional shares", include_watchlists: "Include my watchlist tickers in the universe", include_etfs: "Include liquid ETFs in the universe" };
 
+const PCT_KEYS = new Set(["max_position_pct", "max_sector_pct", "max_invested_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_participation"]);
+// Strategy parameter labels, checked against signal_generator.py. Third item: value is a fraction shown as %.
+const PARAM_HELP: Record<string, [string, string, boolean?]> = {
+  cross_lookback: ["Cross within (trading days)", "The 50/200-day golden cross must be this recent."],
+  max_hold_days: ["Max holding period (days)", "Positions are closed after this long."],
+  min_momentum: ["Min 6-month momentum (%)", "Price gain over 6 months, skipping the latest month.", true],
+  rsi_entry: ["Buy when RSI is below", "Oversold level that allows an entry."],
+  rsi_exit: ["Sell when RSI rises above", "Recovery level that triggers the exit."],
+  min_rs: ["Min outperformance vs S&P 500 (%)", "Over the last 3 months.", true],
+  min_surprise_pct: ["Min EPS beat (%)", "Reported EPS above the estimate by at least this much."],
+  max_days_since_quarter: ["Max days since quarter end", "Older earnings beats are ignored."],
+  min_score: ["Buy at score (0–1)", "Combined trend and fundamentals score needed to buy."],
+  exit_score: ["Sell below score (0–1)", "The position is closed when the score falls under this."],
+};
+const FIXED_TEXT: Record<string, (v: unknown) => string> = {
+  margin: (v) => (v ? "Margin is allowed." : "No margin: buys only use available cash."),
+  short_selling: (v) => (v ? "Short selling is allowed." : "No short selling."),
+  options_trading: (v) => (v ? "Options trading is allowed." : "No options trading."),
+  execution: (v) => `Execution is ${v}: no real orders are ever sent.`,
+  currency: (v) => `All amounts are in ${v}.`,
+};
+const trim = (n: number) => String(Number(n.toFixed(6)));
+const toText = (k: string, v: SettingsValue) => (typeof v === "number" ? trim(PCT_KEYS.has(k) ? v * 100 : v) : String(v ?? ""));
+const fromText = (k: string, t: string) => { const n = Number(t); return t.trim() === "" || !Number.isFinite(n) ? NaN : PCT_KEYS.has(k) ? n / 100 : n; };
+const DRAFT_KEY = "fi.paperDraft";
+type StratDraft = Record<string, { enabled: boolean; params: Record<string, string> }>;
+
 function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
   const [v, setV] = useState(0);
-  const r = useApi<SettingsResp>(`${P}/settings?v=${v}`);
+  const r = useApi<SettingsResp & { defaults: Record<string, SettingsValue> }>(`${P}/settings?v=${v}`);
   const st = useApi<Strategies>(`${P}/strategies?v=${v}`);
   const accounts = useApi<{ accounts: { id: number; status: string; starting_balance: number; cash: number; realized_pl: number; created_at: string; archived_at: string | null; trades: number }[] }>(`${P}/accounts?v=${v}`);
-  const [draft, setDraft] = useState<Record<string, SettingsValue>>({});
+  // One draft for settings + strategies, in display units (% for fractions). Kept in sessionStorage so switching tabs loses nothing.
+  const stored = (() => { try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") as { s: Record<string, string | boolean>; x: StratDraft } | null; } catch { return null; } })();
+  const [draft, setDraft] = useState<Record<string, string | boolean>>(stored?.s ?? {});
+  const [sdraft, setSdraft] = useState<StratDraft>(stored?.x ?? {});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const { busy, error, run } = useAction();
-  const [saved, setSaved] = useState("");
   const s = r.data;
-  useEffect(() => { if (s) setDraft(s.settings); }, [s]);
-  const changed = s ? Object.fromEntries(Object.entries(draft).filter(([k, x]) => x !== s.settings[k])) : {};
-  const save = () => void run(async () => { await api.post(`${P}/settings`, changed); setSaved("Saved"); announce("Settings saved"); setV((x) => x + 1); onDone(); });
+  const serverDraft = (): Record<string, string | boolean> => s ? Object.fromEntries(Object.entries(s.settings).map(([k, x]) => [k, typeof x === "boolean" ? x : toText(k, x)])) : {};
+  const serverStrats = (): StratDraft => Object.fromEntries((st.data?.strategies ?? []).map((x) => [x.key, { enabled: x.enabled, params: Object.fromEntries(Object.entries(x.params).map(([k, p]) => [k, trim(PARAM_HELP[k]?.[2] ? p * 100 : p)])) }]));
+  useEffect(() => { if (s) setDraft((d) => ({ ...serverDraft(), ...d })); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (st.data) setSdraft((d) => ({ ...serverStrats(), ...d })); }, [st.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const value = (k: string): SettingsValue => { const t = draft[k]; return typeof t === "boolean" ? t : k === "extra_tickers" ? String(t ?? "") : fromText(k, String(t ?? "")); };
+  const changed: Record<string, SettingsValue> = s ? Object.fromEntries(Object.keys(s.settings).filter((k) => k in draft && (typeof s.settings[k] === "number" ? Math.abs((value(k) as number) - (s.settings[k] as number)) > 1e-9 || Number.isNaN(value(k)) : value(k) !== s.settings[k])).map((k) => [k, value(k)])) : {};
+  const changedStrats = (st.data?.strategies ?? []).filter((x) => { const d = sdraft[x.key]; return d && (d.enabled !== x.enabled || Object.entries(d.params).some(([k, t]) => Math.abs(Number(t) / (PARAM_HELP[k]?.[2] ? 100 : 1) - x.params[k]) > 1e-9)); });
+  const dirty = Object.keys(changed).length + changedStrats.length;
+  useEffect(() => { if (dirty) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ s: draft, x: sdraft })); else sessionStorage.removeItem(DRAFT_KEY); }, [draft, sdraft, dirty]);
+
+  const check = (k: string) => {
+    const n = value(k) as number, range = s?.ranges[k], unit = PCT_KEYS.has(k) ? 100 : 1;
+    const msg = Number.isNaN(n) ? "Enter a number." : range && (n < range.min - 1e-9 || n > range.max + 1e-9) ? `Must be between ${trim(range.min * unit)} and ${trim(range.max * unit)}.` : "";
+    setErrors((e) => ({ ...e, [k]: msg }));
+    return !msg;
+  };
+  const discard = () => { setDraft(serverDraft()); setSdraft(serverStrats()); setErrors({}); sessionStorage.removeItem(DRAFT_KEY); };
+  const resetDefaults = () => { if (s) { setDraft(Object.fromEntries(Object.entries(s.defaults).map(([k, x]) => [k, typeof x === "boolean" ? x : toText(k, x)]))); setErrors({}); } };
+  const save = () => {
+    if (!Object.keys(changed).filter((k) => k !== "extra_tickers" && typeof value(k) === "number").every(check)) return;
+    void run(async () => {
+      if (Object.keys(changed).length) await api.post(`${P}/settings`, changed);
+      for (const x of changedStrats) {
+        const d = sdraft[x.key];
+        await api.post(`${P}/strategies/${x.key}`, { enabled: d.enabled, params: Object.fromEntries(Object.entries(d.params).map(([k, t]) => [k, Number(t) / (PARAM_HELP[k]?.[2] ? 100 : 1)])) });
+      }
+      sessionStorage.removeItem(DRAFT_KEY); setDraft({}); setSdraft({}); announce("Settings saved"); setV((n) => n + 1); onDone();
+    });
+  };
+
   const field = (k: string): ReactNode => {
-    const range = s?.ranges[k];
+    const range = s?.ranges[k], pct = PCT_KEYS.has(k), unit = pct ? 100 : 1, def = s?.defaults[k];
+    const [label, help] = SETTING_HELP[k] ?? [k.replace(/_/g, " "), ""];
     return (
-      <Field key={k} label={SETTING_HELP[k]?.[0] ?? k.replace(/_/g, " ")}
-        hint={[SETTING_HELP[k]?.[1], range ? `Allowed ${range.min} – ${range.max}.` : ""].filter(Boolean).join(" ")}>
-        <Input inputMode="decimal" value={String(draft[k] ?? "")}
-          onChange={(e) => { setSaved(""); const n = Number(e.target.value); setDraft({ ...draft, [k]: e.target.value === "" || Number.isNaN(n) ? e.target.value : n }); }} />
+      <Field key={k} label={`${label}${pct ? " (%)" : ""}`}
+        hint={[help, typeof def === "number" ? `Default ${trim(def * unit)}${pct ? "%" : ""}.` : "", range ? `Allowed ${trim(range.min * unit)}–${trim(range.max * unit)}.` : ""].filter(Boolean).join(" ")}>
+        <Input inputMode="decimal" value={String(draft[k] ?? "")} aria-invalid={Boolean(errors[k])} className={errors[k] ? "border-neg" : undefined}
+          onChange={(e) => { setDraft({ ...draft, [k]: e.target.value }); if (errors[k]) setErrors({ ...errors, [k]: "" }); }} onBlur={() => check(k)} />
+        {errors[k] && <span role="alert" className="mt-1 block text-[12px] text-neg">{errors[k]}</span>}
       </Field>
     );
   };
+  const [risk, ...more] = GROUPS;
   return (
-    <>
+    <div className="space-y-4 pb-20">
       <ErrorBox message={error ?? r.error} />
-      <Card title="Fixed safety settings" subtitle="These cannot be changed">
-        <div className="flex flex-wrap gap-2">{s && Object.entries(s.fixed).map(([k, x]) => <Badge key={k} tone="muted">{k.replace(/_/g, " ")}: {String(x)}</Badge>)}</div>
+      <Card title="Fixed safety rules" subtitle="Built in; these cannot be changed">
+        <ul className="grid list-disc gap-x-8 gap-y-1 pl-5 text-[13px] text-muted sm:grid-cols-2">
+          {s && Object.entries(s.fixed).map(([k, x]) => <li key={k}>{FIXED_TEXT[k]?.(x) ?? `${k.replace(/_/g, " ")}: ${String(x)}`}</li>)}
+        </ul>
       </Card>
-      {s && <Card title="Agent settings" action={<Button size="sm" variant="primary" loading={busy} disabled={!Object.keys(changed).length} onClick={save}>Save {Object.keys(changed).length || ""} change{Object.keys(changed).length === 1 ? "" : "s"}</Button>}
-        footer={saved || "Changes apply from the next cycle and are written to the activity log. Values outside the allowed range are refused."}>
-        {GROUPS.map((g) => (
-          <div key={g.title} className="mb-4">
-            <div className="label mb-2">{g.title}</div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{g.keys.filter((k) => k in draft).map(field)}</div>
-            {g.note && <Note>{g.note}</Note>}
+      {s && (
+        <Card title={risk.title} subtitle="Every trade must pass these. Changes apply from the next cycle and are written to the activity log."
+          action={<Button size="sm" variant="ghost" onClick={resetDefaults}>Reset all settings to defaults</Button>}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{risk.keys.filter((k) => k in draft).map(field)}</div>
+        </Card>
+      )}
+      <Card title="Strategies" subtitle="Turning a strategy off stops new entries from it; open positions keep their exits" footer={st.data?.weight_policy}>
+        <div className="space-y-4">{(st.data?.strategies ?? []).map((x) => sdraft[x.key] && (
+          <StrategyRow key={x.key} s={x} d={sdraft[x.key]} onChange={(d) => setSdraft({ ...sdraft, [x.key]: d })} />
+        ))}</div>
+      </Card>
+      {s && (
+        <Card title="More settings" subtitle="Execution costs, schedule, filters and AI review. Defaults suit most uses.">
+          <div className="divide-y divide-line-soft">
+            {more.map((g) => (
+              <details key={g.title} className="group py-2">
+                <summary className="flex cursor-pointer list-none items-center gap-2 py-1.5 text-[13.5px] font-medium text-ink [&::-webkit-details-marker]:hidden">
+                  <ChevronRight size={14} className="text-muted transition-transform group-open:rotate-90" /> {g.title}
+                  {g.keys.some((k) => k in changed) && <Badge tone="warning">edited</Badge>}
+                </summary>
+                <div className="grid gap-4 pb-3 pt-2 sm:grid-cols-2 lg:grid-cols-4">{g.keys.filter((k) => k in draft).map(field)}</div>
+                {g.note && <Note>{g.note}</Note>}
+              </details>
+            ))}
+            <details className="group py-2">
+              <summary className="flex cursor-pointer list-none items-center gap-2 py-1.5 text-[13.5px] font-medium text-ink [&::-webkit-details-marker]:hidden">
+                <ChevronRight size={14} className="text-muted transition-transform group-open:rotate-90" /> Options and universe
+                {[...Object.keys(BOOLS), "extra_tickers"].some((k) => k in changed) && <Badge tone="warning">edited</Badge>}
+              </summary>
+              <div className="grid gap-x-8 md:grid-cols-2">
+                {Object.entries(BOOLS).map(([k, label]) => <Toggle key={k} label={label} checked={Boolean(draft[k])} onChange={(x) => setDraft({ ...draft, [k]: x })} />)}
+              </div>
+              <Field label="Extra tickers" hint="Comma-separated, added to the S&P 500 large caps, ETFs and watchlists" className="pb-3">
+                <Input value={String(draft.extra_tickers ?? "")} onChange={(e) => setDraft({ ...draft, extra_tickers: e.target.value.toUpperCase() })} />
+              </Field>
+            </details>
           </div>
-        ))}
-        <div className="label mb-1">Options</div>
-        <div className="grid gap-x-8 md:grid-cols-2">
-          {Object.entries(BOOLS).map(([k, label]) => <Toggle key={k} label={label} checked={Boolean(draft[k])} onChange={(x) => { setSaved(""); setDraft({ ...draft, [k]: x }); }} />)}
-        </div>
-        <Field label="Extra tickers" hint="Comma-separated, added to the S&P 500 large caps, ETFs and watchlists">
-          <Input value={String(draft.extra_tickers ?? "")} onChange={(e) => { setSaved(""); setDraft({ ...draft, extra_tickers: e.target.value.toUpperCase() }); }} />
-        </Field>
-      </Card>}
-      <Card title="Strategies" subtitle="Disable a strategy to stop new entries from it; open positions keep their exits" footer={st.data?.weight_policy}>
-        <div className="space-y-3">{(st.data?.strategies ?? []).map((x) => <StrategyRow key={x.key} s={x} onSaved={() => setV((n) => n + 1)} />)}</div>
-      </Card>
+        </Card>
+      )}
       <ResetCard a={a} accounts={accounts.data?.accounts ?? []} onDone={() => { setV((x) => x + 1); onDone(); }} />
-    </>
+      {dirty > 0 && (
+        <div role="region" aria-label="Unsaved changes" className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-raised px-4 py-3 shadow-2xl">
+          <span className="text-[13px] text-ink">{dirty} unsaved change{dirty === 1 ? "" : "s"}</span>
+          {Object.values(errors).some(Boolean) && <span className="text-[12px] text-neg">Fix the highlighted fields first.</span>}
+          <div className="ml-auto flex gap-2">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>Discard</Button>
+            <Button size="sm" variant="primary" loading={busy} onClick={save}>Save changes</Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
-function StrategyRow({ s, onSaved }: { s: Strategy; onSaved: () => void }) {
-  const [params, setParams] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(s.params).map(([k, x]) => [k, String(x)])));
-  const { busy, error, run } = useAction();
-  const post = (body: object) => void run(async () => { await api.post(`${P}/strategies/${s.key}`, body); onSaved(); });
+function StrategyRow({ s, d, onChange }: { s: Strategy; d: StratDraft[string]; onChange: (d: StratDraft[string]) => void }) {
   return (
     <div className="border-t border-line-soft pt-3 first:border-0 first:pt-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-[13px] text-ink"><input type="checkbox" checked={s.enabled} onChange={(e) => post({ enabled: e.target.checked })} /> {s.name}</label>
+      <Toggle label={s.name} description={s.description} checked={d.enabled} onChange={(enabled) => onChange({ ...d, enabled })} />
+      <div className="-mt-1 mb-2 flex flex-wrap gap-2">
         <Badge tone="muted">weight {num(s.weight)}</Badge>
         {!s.backtestable && <Badge tone="info">live only</Badge>}
       </div>
-      <p className="mt-1 text-[12px] text-muted">{s.description}</p>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        {Object.keys(s.default_params).map((k) => (
-          <Field key={k} label={k.replace(/_/g, " ")} hint={`default ${s.default_params[k]}`} className="w-36">
-            <Input inputMode="decimal" value={params[k] ?? ""} onChange={(e) => setParams({ ...params, [k]: e.target.value })} aria-label={`${s.name} ${k}`} />
-          </Field>
-        ))}
-        <Button size="sm" loading={busy} onClick={() => post({ params: Object.fromEntries(Object.entries(params).map(([k, x]) => [k, Number(x)])) })}>Save parameters</Button>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {Object.keys(s.default_params).map((k) => {
+          const [label, help, pct] = PARAM_HELP[k] ?? [k.replace(/_/g, " "), ""];
+          const def = s.default_params[k] * (pct ? 100 : 1);
+          return (
+            <Field key={k} label={label} hint={`${help} Default ${trim(def)}${pct ? "%" : ""}.`}>
+              <Input inputMode="decimal" value={d.params[k] ?? ""} disabled={!d.enabled} onChange={(e) => onChange({ ...d, params: { ...d.params, [k]: e.target.value } })} />
+            </Field>
+          );
+        })}
       </div>
-      <div className="mt-2"><ErrorBox message={error} /></div>
     </div>
   );
 }

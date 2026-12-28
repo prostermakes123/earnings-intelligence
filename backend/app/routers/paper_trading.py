@@ -285,7 +285,7 @@ def run_cycle(session: Session = Depends(get_db)):
 
 @router.get("/settings")
 def get_settings(session: Session = Depends(get_db)):
-    return {"settings": cfg.load(session), "fixed": cfg.FIXED, "ranges": {k: {"min": v[1], "max": v[2]} for k, v in cfg.NUMERIC.items()},
+    return {"settings": cfg.load(session), "fixed": cfg.FIXED, "defaults": cfg.DEFAULTS, "ranges": {k: {"min": v[1], "max": v[2]} for k, v in cfg.NUMERIC.items()},
             "starting_balance": float(cfg.STARTING_BALANCE)}
 
 
