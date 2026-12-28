@@ -68,9 +68,9 @@ def _pending_buys(session: Session, acct: PaperAccount) -> list[dict]:
     return out
 
 
-def live_permission(session: Session) -> tuple[str, bool]:
+def live_permission(session: Session, agent_id: int = 1) -> tuple[str, bool]:
     """Re-read the agent state from the database, so a pause or emergency stop pressed mid-cycle takes effect at once."""
-    row = session.get(PaperAgentSettings, 1)
+    row = session.get(PaperAgentSettings, agent_id)
     if row is None:
         return "STOPPED", False
     session.refresh(row)
@@ -89,9 +89,9 @@ def _decision(session: Session, acct: PaperAccount, cycle_id: str, now: datetime
 # ------------------------------------------------------------------ monitor (positions, open orders, daily loss)
 
 def run_monitor(session: Session, data, now: datetime, state: str, emergency: bool, settings: dict | None = None,
-                regime_info: dict | None = None) -> dict:
-    settings = settings or load(session)
-    acct = pm.ensure_account(session)
+                regime_info: dict | None = None, agent_id: int = 1) -> dict:
+    settings = settings or load(session, agent_id)
+    acct = pm.ensure_account(session, agent_id)
     market = ms.market_status(now, settings)
     today = ms.session_date(now)
     ox.expire_day_orders(session, acct, today, now)
@@ -135,10 +135,10 @@ def run_monitor(session: Session, data, now: datetime, state: str, emergency: bo
 
 # ------------------------------------------------------------------ full cycle
 
-def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool, ai_review=None) -> dict:
+def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool, ai_review=None, agent_id: int = 1) -> dict:
     ai_review = ai_review or ai_analyst.review
-    settings = load(session)
-    acct = pm.ensure_account(session)
+    settings = load(session, agent_id)
+    acct = pm.ensure_account(session, agent_id)
     strategies = ensure_strategies(session)
     cycle_id = now.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:6]
     market = ms.market_status(now, settings)
@@ -152,7 +152,7 @@ def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool
                  f"VIX {vix if vix is not None else 'n/a'}" + (f"; {', '.join(regime['reasons'])}" if regime["reasons"] else ""), account_id=acct.id, data=regime)
     summary = {"cycle_id": cycle_id, "market": market, "regime": regime.get("state"), "exits": 0, "candidates": 0, "orders": 0, "rejected": 0}
 
-    run_monitor(session, data, now, state, emergency, settings, regime)
+    run_monitor(session, data, now, state, emergency, settings, regime, agent_id=agent_id)
 
     try:
         bench = data.get_bars(BENCH, "2y")
@@ -195,7 +195,7 @@ def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool
             if problem:
                 activity(session, "exit", f"Exit signal ({reason}) but not executed: {problem}", pos.ticker, "warning", acct.id)
                 continue
-            live_state, live_emergency = live_permission(session)
+            live_state, live_emergency = live_permission(session, agent_id)
             if live_emergency or live_state == "STOPPED":
                 break
             for o in ox.open_orders(session, acct, pos.ticker, "SELL"):
@@ -210,7 +210,7 @@ def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool
                 ox.execute(session, acct, order, quote, liquidity(data, pos.ticker), settings, now, today, True, pos.name, pos.sector, regime)
 
     # ---- entries
-    acct = pm.active_account(session)
+    acct = pm.active_account(session, agent_id)
     blocked = acct.entries_blocked_date == today
     if state != "RUNNING" or emergency or not market["trading_window"] or blocked:
         why = ("emergency stop" if emergency else f"agent {state}" if state != "RUNNING" else
@@ -335,7 +335,7 @@ def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool
             continue
         activity(session, "risk", f"Risk checks passed: {sizing['quantity']:g} shares (${sizing['value']:,.2f}), limited by {sizing['binding_constraint'].replace('_', ' ')}",
                  t, account_id=acct.id)
-        now_state, now_emergency = live_permission(session)
+        now_state, now_emergency = live_permission(session, agent_id)
         if now_state != "RUNNING" or now_emergency:
             activity(session, "agent", f"Entry for {t} abandoned: agent is now {'in emergency stop' if now_emergency else now_state}", t, "warning", acct.id)
             break
@@ -350,7 +350,8 @@ def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool
         status = ox.execute(session, acct, order, quote, liquidity(data, t), settings, now, today, True, name, sector, regime)
         if status in ("FILLED", "PARTIALLY_FILLED"):
             activity(session, "position", f"Position opened with {strat.name}; stop {sizing['stop']:.2f}, take-profit {sizing['take_profit']:.2f}", t, account_id=acct.id)
-    update_strategy_weights(session, now)
+    if agent_id == 1:
+        update_strategy_weights(session, now)  # shortcut: strategy rows are shared, so only agent #1's trades move the weights
     _finish(session, acct, now, today, summary, f"{summary['orders']} orders placed, {summary['rejected']} candidates rejected")
     return summary
 

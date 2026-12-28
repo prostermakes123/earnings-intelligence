@@ -222,3 +222,38 @@ def optimize(body: TickersBody):
     out = Q.optimize_portfolio(r, [t.upper() for t in body.tickers], float(rf.mean() * 252))
     return {**out, "start": days[0], "end": days[-1], "risk_free_note": note,
             "note": "Long-only mean-variance optimization on historical returns. Expected returns are estimated from the past and are highly uncertain."}
+
+
+@router.get("/forecast/{ticker}")
+def forecast(ticker: str):
+    """The quant model's 5-day view for any ticker, with every adjustment and the model's validation status. Not advice."""
+    from datetime import datetime, timezone
+    from ..paper_trading import aggressive, market_scanner as ms
+    from ..paper_trading.config import AGGRESSIVE_DEFAULTS as S
+    from ..quant import altdata, model
+    t = _ticker(ticker)
+    if model.load() is None:
+        return {"ticker": t, "available": False, "reason": "The quant model has not been trained yet (Paper trading, an aggressive agent, Quant model tab)."}
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    data = ms.LiveData()
+    try:
+        quote = data.get_quote(t)
+    except Exception:
+        quote = None
+    try:
+        pr = model.predict(data, t, quote, ms.session_date(now))
+    except Exception as exc:
+        raise _provider_error(exc)
+    if pr is None:
+        return {"ticker": t, "available": False, "reason": "The saved model does not match the current feature set: retrain it."}
+    news = altdata.news_signal(t, now)
+    congress = altdata.congress_trades(now)["by_ticker"].get(t)
+    smart = altdata.smart_money()["by_ticker"].get(t)
+    parts = aggressive.combined_probability(pr["p_up"], S, news, congress, smart)
+    rep = model.report() or {}
+    return {"ticker": t, "available": True, "horizon_days": model.HORIZON, "as_of": pr["as_of"], "probability_up": parts["final"], "parts": parts,
+            "market_component": pr["p_market"], "selection_component": pr["p_selection"],
+            "validated": pr["validated"], "verdict": (rep.get("verdict") or {}).get("reasons"), "summary": rep.get("summary"),
+            "trained_at": pr["trained_at"], "features": pr["features"], "labels": model.LABELS, "importance": {k: v[:8] for k, v in (rep.get("importance") or {}).items()} if isinstance(rep.get("importance"), dict) else [],
+            "news": {k: news[k] for k in ("score", "headlines", "top", "veto")}, "congress": congress, "smart_money": smart,
+            "label": "Model output, not advice. Probabilities near 50% mean no edge."}

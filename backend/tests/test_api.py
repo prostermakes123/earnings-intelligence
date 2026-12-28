@@ -64,6 +64,31 @@ def test_paper_trading_settings_reject_out_of_range_values():
     assert ok.status_code == 200 and ok.json()["settings"][key] == bounds["min"]
 
 
+def test_paper_agents_are_created_and_isolated():
+    assert client.post("/api/paper-trading/agents", json={"name": "", "profile": "aggressive"}).status_code == 422
+    assert client.post("/api/paper-trading/agents", json={"name": "x", "profile": "yolo"}).status_code == 422
+    assert client.post("/api/paper-trading/agents", json={"name": "x", "starting_balance": 10}).status_code == 422
+    r = client.post("/api/paper-trading/agents", json={"name": "Risky", "profile": "aggressive", "starting_balance": 25000})
+    assert r.status_code == 200
+    aid = r.json()["id"]
+    base = f"/api/paper-trading/a/{aid}"
+    acct = client.get(f"{base}/account").json()
+    assert acct["starting_balance"] == 25000 and acct["agent"]["profile"] == "aggressive" and acct["agent"]["state"] == "STOPPED"
+    one = client.get("/api/paper-trading/account").json()
+    assert one["id"] != acct["id"] and client.get(f"/api/paper-trading/account?account_id={acct['id']}").status_code == 404
+    st = client.get(f"{base}/settings").json()
+    assert st["profile"] == "aggressive" and "long_threshold" in st["settings"] and st["fixed"]["selling_options"] is False
+    assert client.post(f"{base}/settings", json={"short_threshold": 0.45, "long_threshold": 0.44}).status_code == 422
+    assert client.post(f"{base}/start").status_code == 200
+    assert client.get(f"{base}/account").json()["agent"]["state"] == "RUNNING"
+    assert client.post(f"{base}/stop").status_code == 200
+    ids = [a["id"] for a in client.get("/api/paper-trading/agents").json()["agents"]]
+    assert 1 in ids and aid in ids
+    assert client.get("/api/paper-trading/a/999/account").status_code == 404
+    q = client.get(f"{base}/quant").json()
+    assert q["profile"] == "aggressive" and "training" in q
+
+
 # ---- stock search on Future Earnings (Finnhub and Gemini faked)
 
 @pytest.fixture()

@@ -30,3 +30,6 @@ Thumbs.db
 
 # Logs
 data/*.log
+
+# Trained quant model (rebuilt from public data)
+data/quant/

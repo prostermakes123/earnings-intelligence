@@ -39,7 +39,7 @@ def equity_series(session: Session, acct: PaperAccount) -> tuple[list[dict], lis
     return days, intraday
 
 
-def compute(session: Session, acct: PaperAccount, data=None, now: datetime | None = None) -> dict:
+def compute(session: Session, acct: PaperAccount, data=None, now: datetime | None = None, plays: dict | None = None) -> dict:
     now = now or utcnow()
     days, intraday = equity_series(session, acct)
     start_eq = float(acct.starting_balance)
@@ -88,6 +88,9 @@ def compute(session: Session, acct: PaperAccount, data=None, now: datetime | Non
     out["strategies"] = [{"key": k, "name": r.name, "enabled": r.enabled, "weight": r.weight, "open_positions": open_by.get(k, 0),
                           "live": trade_stats(closed_trade_returns(session, acct.id, k)), "historical": latest_hist.get(k)}
                          for k, r in strategies.items()]
+    if plays is not None:  # an aggressive agent: its plays instead of the shared stock strategies
+        out["strategies"] = [{"key": k, "name": name, "enabled": True, "weight": 1.0, "open_positions": open_by.get(k, 0),
+                              "live": trade_stats(closed_trade_returns(session, acct.id, k)), "historical": None} for k, name in plays.items()]
 
     # benchmarks over the same period
     out["benchmarks"] = []

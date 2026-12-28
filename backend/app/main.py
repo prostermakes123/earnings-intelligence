@@ -89,8 +89,11 @@ app.include_router(models_api.router)
 app.include_router(watchlist.router)
 app.include_router(notifications.router)
 app.include_router(settings_api.router)
-for _module in (markets, research, valuation, quant, macro, automation, paper_trading):
+for _module in (markets, research, valuation, quant, macro, automation):
     app.include_router(_module.router)
+# Agent #1 at /api/paper-trading (unchanged); every agent also at /api/paper-trading/a/{agent_id}
+app.include_router(paper_trading.router, prefix="/api/paper-trading")
+app.include_router(paper_trading.router, prefix="/api/paper-trading/a/{agent_id}")
 
 
 @app.get("/api/health", tags=["system"])

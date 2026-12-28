@@ -1,7 +1,7 @@
 import { announce } from "../lib/announce";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ChevronRight, Download, OctagonX, Pause, Play, RefreshCw, RotateCcw, Square } from "lucide-react";
+import { ChevronRight, Download, OctagonX, Pause, Play, Plus, RefreshCw, RotateCcw, Square } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../lib/api";
 import { useApi } from "../lib/hooks";
@@ -14,7 +14,7 @@ import { Bar, Card, Change, DataTable, ErrorBox, LineChartSimple, Metric, Note, 
 // ---------------------------------------------------------------- API shapes
 
 type State = "STOPPED" | "STARTING" | "RUNNING" | "PAUSED" | "ERROR";
-interface Agent { state: State; emergency_stop: boolean; last_cycle_at: string | null; last_monitor_at: string | null; last_error: string | null;
+interface Agent { agent_id: number; name: string; profile: "standard" | "aggressive"; state: State; emergency_stop: boolean; last_cycle_at: string | null; last_monitor_at: string | null; last_error: string | null;
   consecutive_errors: number; cycle_running: boolean; scan_interval_minutes: number;
   market: { session_date: string; time_et: string; open: boolean; trading_window: boolean; reason: string; closes_at?: string } }
 interface Account { label: string; id: number; created_at: string; starting_balance: number; cash: number; positions_value: number; equity: number;
@@ -22,10 +22,11 @@ interface Account { label: string; id: number; created_at: string; starting_bala
   deployable_under_limits: number; open_positions: number; priced: boolean; entries_blocked_today: boolean;
   sector_exposure: { sector: string; value: number; weight: number }[]; concentration: { largest: number | null; top3: number | null; invested: number };
   reconciliation: { ok: boolean; cash: string; expected_cash: string; realized_pl: string; expected_realized_pl: string; quantity_mismatches: Record<string, unknown> };
-  agent: Agent }
+  agent: Agent; options_premium?: number }
 interface Position { ticker: string; name: string | null; sector: string | null; quantity: number; avg_price: number; current_price: number | null;
   price_as_of: string | null; market_value: number; cost_basis: number; unrealized_pl: number; return_pct: number | null; weight: number | null;
-  stop_price: number | null; take_profit_price: number | null; strategy: string | null; entry_date: string }
+  stop_price: number | null; take_profit_price: number | null; strategy: string | null; entry_date: string;
+  asset_type?: "stock" | "option"; underlying?: string | null; option_right?: "call" | "put" | null; strike?: number | null; expiry?: string | null; contracts?: number | null }
 interface Order { id: number; ticker: string; side: string; order_type: string; time_in_force: string; quantity: number; filled_quantity: number;
   limit_price: number | null; stop_price: number | null; avg_fill_price: number | null; status: string; reject_reason: string | null; strategy: string | null;
   reason: string | null; created_at: string; updated_at: string | null }
@@ -56,8 +57,12 @@ interface Strategies { strategies: Strategy[]; evaluation_state: { running: bool
 type SettingsValue = number | boolean | string;
 interface SettingsResp { settings: Record<string, SettingsValue>; fixed: Record<string, SettingsValue>; ranges: Record<string, { min: number; max: number }> }
 
-const P = "/paper-trading";
-const SIM = "Simulated paper trading. No real orders are sent and no real money is used. Fill prices are simulated from live quotes with spread, slippage and fees.";
+// The API base of the agent being viewed. Set in PaperTrading's render before any child reads it; the agent's
+// view is keyed by its id, so switching agents remounts every child with the new base.
+let P = "/paper-trading";
+const agentBase = (id: number) => (id === 1 ? "/paper-trading" : `/paper-trading/a/${id}`);
+const AGENT_KEY = "fi.paperAgent";
+const SIM ="Simulated paper trading. No real orders are sent and no real money is used. Fill prices are simulated from live quotes with spread, slippage and fees.";
 const when = (s: string | null | undefined) => (s ? new Date(s).toLocaleString() : "—");
 const pct = (v: number | null | undefined) => frac(v, 2);
 const DONE: Record<string, string> = { start: "Agent started", pause: "Agent paused", resume: "Agent resumed", stop: "Agent stopped", cycle: "Cycle finished", "emergency-stop": "Emergency stop on" };
@@ -68,10 +73,13 @@ const STATUS_TONE: Record<string, "positive" | "negative" | "warning" | "muted" 
 
 const TABS = [
   { value: "overview", label: "Overview" }, { value: "positions", label: "Open positions" }, { value: "orders", label: "Orders" },
-  { value: "history", label: "Trade history" }, { value: "performance", label: "Strategy performance" }, { value: "activity", label: "Agent activity" },
-  { value: "settings", label: "Settings" },
+  { value: "history", label: "Trade history" }, { value: "performance", label: "Strategy performance" }, { value: "model", label: "Quant model" },
+  { value: "activity", label: "Agent activity" }, { value: "settings", label: "Settings" },
 ] as const;
 type TabKey = (typeof TABS)[number]["value"];
+interface AgentRow { id: number; name: string; profile: "standard" | "aggressive"; state: State; emergency_stop: boolean; account_id: number; equity: number;
+  starting_balance: number; total_return: number; positions: number; last_cycle_at: string | null }
+interface AgentsResp { agents: AgentRow[]; profiles: Record<string, string> }
 
 /** Polls an endpoint; `v` forces an immediate refresh after an action. */
 function usePoll<T>(path: string, v: number, ms = 15000) {
@@ -85,39 +93,137 @@ function usePoll<T>(path: string, v: number, ms = 15000) {
 }
 
 export default function PaperTrading() {
-  const { tab: raw } = useParams();
-  const navigate = useNavigate();
-  const tab: TabKey = TABS.some((t) => t.value === raw) ? (raw as TabKey) : "overview";
-  const [v, setV] = useState(0);
-  const bump = () => setV((x) => x + 1);
-  const account = usePoll<Account>(`${P}/account`, v);
-  const a = account.data;
+  const [agentId, setAgentId] = useState<number>(() => Number(localStorage.getItem(AGENT_KEY)) || 1);
+  const [av, setAv] = useState(0);
+  const agents = usePoll<AgentsResp>(`/paper-trading/agents`, av, 30000);
+  const list = agents.data?.agents ?? [];
+  const known = !agents.data || list.some((x) => x.id === agentId);
+  const id = known ? agentId : 1; // a deleted or unknown agent falls back to agent #1
+  P = agentBase(id);
+  const pick = (n: number) => { localStorage.setItem(AGENT_KEY, String(n)); setAgentId(n); };
   return (
     <div className="space-y-4 animate-fade-up">
-      <PageHeader title="Paper trading agent"
-        description="Rule-based strategies propose trades, an AI reviewer can veto them, and fixed risk limits have the final say. It trades a $100,000 virtual account, and every decision, fill and rejection is recorded."
+      <AgentBar agents={list} current={id} onPick={pick} profiles={agents.data?.profiles ?? {}} onCreated={(n) => { setAv((x) => x + 1); pick(n); }} />
+      <AgentView key={id} onChange={() => setAv((x) => x + 1)} />
+    </div>
+  );
+}
+
+const HOW: Record<"standard" | "aggressive", string[]> = {
+  standard: [
+    "On each scan the agent checks its universe during the trading window and rule-based strategies propose entries.",
+    "If AI review is required, Gemini reads each candidate and can veto it; it can never approve something the rules rejected.",
+    "Fixed risk limits (position size, sector exposure, total invested, daily loss) have the final say, and with the regime filter on, entries pause while the market is risk-off.",
+    "Accepted trades fill at simulated prices from live quotes, with spread, slippage and fees. Each position gets a stop-loss and a take-profit.",
+    "Every decision is logged under Agent activity, including the rejected candidates and why.",
+  ],
+  aggressive: [
+    "Every scan scores the whole universe with the quant model: two gradient-boosted models on candles, price, volume, market, SEC earnings dates and XBRL fundamentals, blended into a chance the stock is higher in 5 trading days.",
+    "Headline sentiment, Congress trade disclosures and 13F fund changes nudge that chance by small, capped amounts.",
+    "Strong views buy calls or puts. Upcoming earnings buy a straddle when the stock usually moves more than the options price in. After an earnings beat with a strong reaction it buys the stock (post-earnings drift); after a miss, a put.",
+    "Long options only, so a trade can lose its whole premium but never more. Fills use the real quoted ask to buy and bid to sell, plus commission. Fixed limits on premium at risk, position size, cash buffer and daily loss have the final say.",
+    "Directional trades only run while the model passes walk-forward validation (Quant model tab). Every decision, including the rejected ones, is in the activity log.",
+  ],
+};
+
+function AgentView({ onChange }: { onChange: () => void }) {
+  const { tab: raw } = useParams();
+  const navigate = useNavigate();
+  const [v, setV] = useState(0);
+  const bump = () => { setV((x) => x + 1); onChange(); };
+  const account = usePoll<Account>(`${P}/account`, v);
+  const a = account.data;
+  const aggressive = a?.agent.profile === "aggressive";
+  const tabs = TABS.filter((t) => t.value !== "model" || aggressive);
+  const tab: TabKey = tabs.some((t) => t.value === raw) ? (raw as TabKey) : "overview";
+  return (
+    <>
+      <PageHeader title={a ? a.agent.name : "Paper trading agent"}
+        description={aggressive
+          ? `Options, earnings and post-earnings-drift trades driven by the quant model, with fixed risk limits on top. It trades a ${money(a.starting_balance)} virtual account; every decision, fill and rejection is recorded.`
+          : `Rule-based strategies propose trades, an AI reviewer can veto them, and fixed risk limits have the final say. It trades a ${a ? money(a.starting_balance) : "$100,000"} virtual account, and every decision, fill and rejection is recorded.`}
         actions={a && <StateBadge agent={a.agent} />} />
-      <p className="border-l-2 border-warn pl-3 text-[13px] text-warn">{SIM}</p>
-      <HowItWorks steps={[
-        "On each scan the agent checks its universe during the trading window and rule-based strategies propose entries.",
-        "If AI review is required, Gemini reads each candidate and can veto it; it can never approve something the rules rejected.",
-        "Fixed risk limits (position size, sector exposure, total invested, daily loss) have the final say, and with the regime filter on, entries pause while the market is risk-off.",
-        "Accepted trades fill at simulated prices from live quotes, with spread, slippage and fees. Each position gets a stop-loss and a take-profit.",
-        "Every decision is logged under Agent activity, including the rejected candidates and why.",
-      ]} />
+      <p className="border-l-2 border-warn pl-3 text-[13px] text-warn">{aggressive ? `${SIM} Option fills use the real quoted bid and ask.` : SIM}</p>
+      <HowItWorks steps={HOW[aggressive ? "aggressive" : "standard"]} />
       <ErrorBox message={account.error} />
       {a && <Controls a={a} onDone={bump} />}
-      <div className="overflow-x-auto [mask-image:linear-gradient(to_right,black_85%,transparent)] md:[mask-image:none]"><Tabs panelId="paper-panel" tabs={[...TABS]} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
+      <div className="overflow-x-auto [mask-image:linear-gradient(to_right,black_85%,transparent)] md:[mask-image:none]"><Tabs panelId="paper-panel" tabs={tabs} value={tab} onChange={(t) => navigate(t === "overview" ? "/paper" : `/paper/${t}`)} /></div>
       <TabPanel id="paper-panel" value={tab}>
       {tab === "overview" && a && <Overview a={a} v={v} />}
       {tab === "positions" && <Positions v={v} />}
       {tab === "orders" && <Orders v={v} />}
       {tab === "history" && <History v={v} />}
-      {tab === "performance" && <Performance v={v} onDone={bump} />}
+      {tab === "performance" && <Performance v={v} onDone={bump} aggressive={aggressive} />}
+      {tab === "model" && aggressive && <QuantModel v={v} />}
       {tab === "activity" && <Activity v={v} />}
       {tab === "settings" && <SettingsTab onDone={bump} a={a} />}
       </TabPanel>
-    </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- agents
+
+function AgentBar({ agents, current, onPick, profiles, onCreated }: { agents: AgentRow[]; current: number; onPick: (id: number) => void;
+  profiles: Record<string, string>; onCreated: (id: number) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <nav aria-label="Paper agents" className="flex flex-wrap items-center gap-2">
+      {agents.map((x) => (
+        <button key={x.id} type="button" onClick={() => onPick(x.id)} aria-current={x.id === current ? "page" : undefined}
+          className={cn("flex min-h-9 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-[13px] transition-colors",
+            x.id === current ? "border-accent/60 bg-accent/10 text-ink" : "border-line text-muted hover:border-line-strong hover:text-ink")}>
+          <span className={cn("size-2 rounded-full", x.state === "RUNNING" ? "bg-pos" : x.state === "PAUSED" ? "bg-warn" : x.state === "ERROR" ? "bg-neg" : "bg-faint")}
+            aria-label={STATE_LABEL[x.state]} role="img" />
+          <span className="font-medium">{x.name}</span>
+          {x.profile === "aggressive" && <Badge tone="warning">Aggressive</Badge>}
+          <span className={cn("num text-[12px]", tone(x.total_return))}>{pct(x.total_return)}</span>
+        </button>
+      ))}
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}><Plus size={12} /> New agent</Button>
+      {open && <NewAgentDialog profiles={profiles} onClose={() => setOpen(false)} onCreated={(n) => { setOpen(false); onCreated(n); }} />}
+    </nav>
+  );
+}
+
+function NewAgentDialog({ profiles, onClose, onCreated }: { profiles: Record<string, string>; onClose: () => void; onCreated: (id: number) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState("Aggressive options agent");
+  const [profile, setProfile] = useState<"aggressive" | "standard">("aggressive");
+  const [balance, setBalance] = useState("100000");
+  const { busy, error, run } = useAction();
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const create = () => void run(async () => {
+    const r = await api.post<{ id: number }>("/paper-trading/agents", { name, profile, starting_balance: Number(balance) });
+    announce(`Agent ${name} created`);
+    onCreated(r.id);
+  });
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="new-agent-title"
+      className="m-auto w-[min(520px,calc(100vw-2rem))] rounded-xl border border-line bg-raised p-0 text-ink shadow-2xl backdrop:bg-black/70">
+      <form method="dialog" className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); create(); }}>
+        <h2 id="new-agent-title" className="text-[16px] font-semibold">New paper agent</h2>
+        <p className="text-[13px] text-muted">Each agent has its own virtual account, settings, controls and history. It starts stopped. Virtual money only: nothing reaches a broker.</p>
+        <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required autoFocus /></Field>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-[12.5px] font-medium text-muted">Type</legend>
+          {(["aggressive", "standard"] as const).map((k) => (
+            <label key={k} className={cn("flex cursor-pointer gap-3 rounded-lg border p-3 text-[13px]", profile === k ? "border-accent/60 bg-accent/5" : "border-line")}>
+              <input type="radio" name="profile" value={k} checked={profile === k} onChange={() => setProfile(k)} className="mt-0.5 accent-[var(--color-accent)]" />
+              <span><span className="font-medium text-ink">{k === "aggressive" ? "Aggressive" : "Standard"}</span>
+                <span className="block text-muted">{(profiles[k] ?? "").split(": ").slice(1).join(": ")}</span>
+                {k === "aggressive" && <span className="mt-1 block text-[12px] text-warn">High risk by design: option premiums can go to zero, and the limits allow far larger bets than the standard agent.</span>}</span>
+            </label>
+          ))}
+        </fieldset>
+        <Field label="Starting balance (virtual $)" hint="Between $1,000 and $10,000,000."><Input inputMode="decimal" value={balance} onChange={(e) => setBalance(e.target.value)} /></Field>
+        <ErrorBox message={error} />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={() => ref.current?.close()}>Cancel</Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!name.trim()}>Create agent</Button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 
@@ -321,9 +427,11 @@ function RiskList({ rows }: { rows: RiskEvent[] }) {
 function Positions({ v }: { v: number }) {
   const r = usePoll<{ positions: Position[] }>(`${P}/positions`, v);
   const cols: Column<Position>[] = [
-    { key: "ticker", label: "Ticker", render: (p) => <span><b className="text-ink">{p.ticker}</b> <span className="text-faint">{p.name}</span></span> },
+    { key: "ticker", label: "Ticker", render: (p) => p.asset_type === "option"
+      ? <span title={p.ticker}><b className="text-ink">{p.underlying} {num(p.strike ?? 0, (p.strike ?? 0) % 1 ? 2 : 0)}{p.option_right === "call" ? "C" : "P"}</b> <span className="text-faint">exp {p.expiry}</span></span>
+      : <span><b className="text-ink">{p.ticker}</b> <span className="text-faint">{p.name}</span></span> },
     { key: "sector", label: "Sector", hidden: true },
-    { key: "quantity", label: "Shares", align: "right", render: (p) => num(p.quantity, p.quantity % 1 ? 4 : 0) },
+    { key: "quantity", label: "Qty", align: "right", render: (p) => p.asset_type === "option" ? `${num(p.contracts ?? p.quantity / 100, 0)} contr.` : num(p.quantity, p.quantity % 1 ? 4 : 0) },
     { key: "avg_price", label: "Avg cost", align: "right", render: (p) => money(p.avg_price) },
     { key: "current_price", label: "Price", align: "right", render: (p) => <span title={`as of ${when(p.price_as_of)}`}>{money(p.current_price)}</span> },
     { key: "market_value", label: "Value", align: "right", render: (p) => money(p.market_value) },
@@ -336,7 +444,7 @@ function Positions({ v }: { v: number }) {
     { key: "entry_date", label: "Opened", render: (p) => when(p.entry_date) },
   ];
   return (
-    <Card title="Open positions" bodyClass="p-0" footer="Values use the latest live quote. Stops and targets are simulated GTC orders checked about every minute while the market is open.">
+    <Card title="Open positions" bodyClass="p-0" footer="Values use the latest live quote. Stops and targets are simulated GTC orders checked about every minute while the market is open. Option prices are per share; one contract is 100 shares.">
       <ErrorBox message={r.error} />
       <DataTable rows={r.data?.positions ?? []} columns={cols} rowKey={(p) => p.ticker} storageKey="paper.positions" searchText={(p) => `${p.ticker} ${p.name} ${p.strategy}`}
         empty="No open positions" />
@@ -429,7 +537,7 @@ function History({ v }: { v: number }) {
 
 // ---------------------------------------------------------------- performance
 
-function Performance({ v, onDone }: { v: number; onDone: () => void }) {
+function Performance({ v, onDone, aggressive }: { v: number; onDone: () => void; aggressive?: boolean }) {
   const r = usePoll<Perf>(`${P}/performance`, v, 60000);
   const s = usePoll<Strategies>(`${P}/strategies`, v, 10000);
   const { busy, error, run } = useAction();
@@ -457,7 +565,7 @@ function Performance({ v, onDone }: { v: number; onDone: () => void }) {
           <Card title="Equity vs benchmarks"><EquityChart p={p} /></Card>
           <Card title="Drawdown">{p.drawdown_curve.length > 1 ? <Drawdown rows={p.drawdown_curve} /> : <Unavailable>Not enough history yet.</Unavailable>}</Card>
         </div>
-        <Card title="By strategy" bodyClass="p-0" subtitle="Live = this paper account. Historical = rule-only simulation on past daily bars (no AI review)"
+        {aggressive ? <PlayTable p={p} /> : <Card title="By strategy" bodyClass="p-0" subtitle="Live = this paper account. Historical = rule-only simulation on past daily bars (no AI review)"
           footer={s.data?.weight_policy}>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
@@ -485,15 +593,38 @@ function Performance({ v, onDone }: { v: number; onDone: () => void }) {
               })}</tbody>
             </table>
           </div>
-        </Card>
+        </Card>}
       </>}
-      <Card title="Historical evaluation" subtitle="Walk-forward test of the rule-based strategies on 5 years of daily bars for up to 60 universe tickers. Takes a minute and uses many price requests."
+      {!aggressive && <Card title="Historical evaluation" subtitle="Walk-forward test of the rule-based strategies on 5 years of daily bars for up to 60 universe tickers. Takes a minute and uses many price requests."
         action={<Button size="sm" loading={busy || ev?.running} onClick={() => void run(async () => { await api.post(`${P}/strategies/evaluate`); onDone(); })}>Run evaluation</Button>}
         footer="Entry at the next close after a signal; stops and targets on daily highs and lows (stop assumed first when both are hit). Today's tickers are used, so results carry survivorship bias. Earnings-momentum and AI multi-factor need data that is not available historically and are not simulated. Past results do not predict future returns.">
         <p className="text-[12px] text-muted">{ev?.running ? `Running since ${when(ev.started_at)}…` : ev?.finished_at ? `Last finished ${when(ev.finished_at)}` : "Not run yet in this session."}</p>
         <ErrorBox message={ev?.error} />
-      </Card>
+      </Card>}
     </>
+  );
+}
+
+function PlayTable({ p }: { p: Perf }) {
+  return (
+    <Card title="By play" bodyClass="p-0" subtitle="Live results of this paper account for each kind of trade. Fewer than 30 trades is not a meaningful sample.">
+      <div className="overflow-x-auto">
+        <table className="w-full text-[12px]">
+          <thead><tr className="border-b border-line text-left text-[12px] text-muted">
+            {["Play", "Open", "Closed trades", "Win rate", "P/L", "Profit factor"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+          <tbody>{p.strategies.map((x) => (
+            <tr key={x.key} className="border-b border-line-soft last:border-0">
+              <td className="px-3 py-1.5 text-ink">{x.name}</td>
+              <td className="num px-3">{x.open_positions}</td>
+              <td className="num px-3">{x.live.trades}{x.live.trades > 0 && !x.live.sufficient_sample && <span className="text-warn" title="Fewer than 30 trades"> *</span>}</td>
+              <td className="num px-3">{pct(x.live.win_rate)}</td>
+              <td className={cn("num px-3", tone(x.live.total_pnl))}>{money(x.live.total_pnl)}</td>
+              <td className="num px-3">{num(x.live.profit_factor)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
@@ -542,11 +673,123 @@ function Activity({ v }: { v: number }) {
   );
 }
 
+// ---------------------------------------------------------------- quant model
+
+interface Win { auc?: number | null; ic?: number | null; spread?: number | null; base_rate?: number | null; long_hit_rate?: number | null; short_hit_rate?: number | null;
+  long_signals?: number; short_signals?: number }
+interface Fold { fold: number; train_until: string; test_from: string; test_to: string; train_rows: number; direction: Win; market_only_auc: number | null; selection: Win }
+interface Imp { feature: string; label: string; importance: number }
+interface QuantReport { trained_at: string; horizon_days: number; rows: number; tickers: number; first_date: string; last_labeled_date: string; features: number;
+  gate: { min_auc: number; min_ic_t: number; min_spread: number };
+  summary: { direction: Win & { market_only_auc: number | null; accuracy?: number | null }; selection: Win & { ic_t: number | null; positive_ic_windows: number; positive_spread_windows: number; windows: number } };
+  verdict: { validated: boolean; reasons: string[] }; folds: Fold[]; importance: { market: Imp[]; selection: Imp[] } | Imp[]; caveats: string[] }
+interface Signal { ticker: string; p: number | null; p_model: number | null; p_market: number | null; p_selection: number | null; parts: Record<string, number> | null;
+  as_of: string; earnings: { date: string; hour?: string } | null; congress: { buyers?: string[]; sellers?: string[] } | null;
+  smart_money: { adding?: string[]; cutting?: string[] } | null; days_since_earnings: number | null; earnings_reaction: number | null }
+interface QuantResp { report: QuantReport | null; training: { running: boolean; started_at: string | null; finished_at: string | null; error: string | null; progress: string };
+  scan: { ts: string; model: { loaded: boolean; validated: boolean; trained_at: string | null }; scanned: number; failures: number;
+    candidates: { ticker: string; play: string; score: number }[]; signals: Signal[];
+    congress: { filings?: number; read?: number; error?: string }; smart_money: { funds: number; problems: string[] } } | null }
+
+const PLAY_LABEL: Record<string, string> = { directional: "Call or put", earnings: "Earnings", pead: "Post-earnings drift", pead_put: "Post-earnings drift (put)" };
+const f3 = (x: number | null | undefined) => (x == null ? "—" : x.toFixed(3));
+
+function QuantModel({ v }: { v: number }) {
+  const [n, setN] = useState(0);
+  const r = usePoll<QuantResp>(`${P}/quant?n=${n}`, v, 15000);
+  const { busy, error, run } = useAction();
+  const q = r.data, rep = q?.report, tr = q?.training, sc = q?.scan;
+  const imp = rep ? (Array.isArray(rep.importance) ? { market: rep.importance, selection: [] } : rep.importance) : null;
+  return (
+    <div className="space-y-4">
+      <ErrorBox message={r.error ?? error ?? tr?.error} />
+      <Card title="Prediction model" subtitle={rep ? `Trained ${when(rep.trained_at)} on ${num(rep.rows, 0)} stock-days, ${rep.tickers} stocks, ${rep.first_date} to ${rep.last_labeled_date}. Predicts the next ${rep.horizon_days} trading days.` : "Not trained yet"}
+        action={<Button size="sm" loading={busy || tr?.running} onClick={() => void run(async () => { await api.post(`${P}/quant/train`); setN((x) => x + 1); })}>{rep ? "Retrain" : "Train model"}</Button>}
+        footer="Two gradient-boosted models: one for the stock's own 5-day direction (market timing), one for whether it beats the other stocks on the same day (stock picking). The chance shown is the first plus the second's tilt. Retrains weekly while an aggressive agent runs.">
+        {tr?.running && <p className="mb-3 text-[13px] text-info">Training since {when(tr.started_at)}: {tr.progress || "working"}… This takes several minutes.</p>}
+        {rep ? <>
+          <div className={cn("mb-4 rounded-lg border p-3 text-[13px]", rep.verdict.validated ? "border-pos/40 bg-pos/5" : "border-warn/40 bg-warn/5")}>
+            <p className={cn("font-medium", rep.verdict.validated ? "text-pos" : "text-warn")}>
+              {rep.verdict.validated ? "Validated: call and put trades are allowed" : "Not validated: call and put trades are blocked"}</p>
+            <ul className="mt-1 list-disc pl-5 text-muted">{rep.verdict.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
+            {!rep.verdict.validated && <p className="mt-1 text-muted">Earnings straddles and post-earnings-drift trades do not depend on the model and still run.</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Metric label="Direction AUC" value={f3(rep.summary.direction.auc)} sub={`needs ≥ ${rep.gate.min_auc}; 0.5 is chance`} />
+            <Metric label="Stock-picking IC" value={rep.summary.selection.ic == null ? "—" : rep.summary.selection.ic.toFixed(4)}
+              sub={`t = ${num(rep.summary.selection.ic_t)}, needs ≥ ${rep.gate.min_ic_t}`} />
+            <Metric label="Top − bottom fifth" value={<Change value={rep.summary.selection.spread} />} sub={`5-day, positive in ${rep.summary.selection.positive_spread_windows} of ${rep.summary.selection.windows} windows`} />
+            <Metric label="Hit rate when long" value={pct(rep.summary.direction.long_hit_rate)} sub={`vs ${pct(rep.summary.direction.base_rate)} of all 5-day moves up`} />
+          </div>
+        </> : !tr?.running && <Unavailable>No model yet. Train it to score stocks; until then only earnings and post-earnings-drift trades can run.</Unavailable>}
+      </Card>
+      {rep && rep.folds.length > 0 && (
+        <Card title="Walk-forward test windows" bodyClass="p-0" subtitle="Each window is scored by models trained only on data that ended 5 trading days before it" footer={rep.caveats.join(" ")}>
+          <div className="overflow-x-auto"><table className="w-full text-[12px]">
+            <thead><tr className="border-b border-line text-left text-muted">{["Window", "Tested", "Train rows", "Blend AUC", "Timing-only AUC", "Picking IC", "Top − bottom"].map((h) =>
+              <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+            <tbody>{rep.folds.map((f) => (
+              <tr key={f.fold} className="border-b border-line-soft last:border-0">
+                <td className="num px-3 py-1.5">{f.fold}</td><td className="whitespace-nowrap px-3">{f.test_from} to {f.test_to}</td>
+                <td className="num px-3">{num(f.train_rows, 0)}</td>
+                <td className={cn("num px-3", (f.direction.auc ?? 0.5) > 0.5 ? "text-pos" : "text-neg")}>{f3(f.direction.auc)}</td>
+                <td className="num px-3">{f3(f.market_only_auc)}</td>
+                <td className={cn("num px-3", tone(f.selection.ic))}>{f.selection.ic == null ? "—" : f.selection.ic.toFixed(4)}</td>
+                <td className="num px-3"><Change value={f.selection.spread} /></td>
+              </tr>))}</tbody>
+          </table></div>
+        </Card>
+      )}
+      {imp && (imp.market.length > 0 || imp.selection.length > 0) && (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {([["Market timing: what moves it most", imp.market], ["Stock picking: what moves it most", imp.selection]] as const).map(([t, rows]) => rows.length > 0 && (
+            <Card key={t} title={t} subtitle="Drop in AUC when the input is shuffled, on the newest test window">
+              {rows.map((x) => (
+                <div key={x.feature} className="mb-2 text-[12px]">
+                  <div className="flex justify-between"><span className="text-ink">{x.label}</span><span className="num text-muted">{x.importance.toFixed(4)}</span></div>
+                  <Bar value={Math.max(0, x.importance)} max={Math.max(...rows.map((y) => y.importance), 1e-6)} />
+                </div>))}
+            </Card>))}
+        </div>
+      )}
+      <Card title="Latest scan" bodyClass="p-0" subtitle={sc ? `${when(sc.ts)}: ${sc.scanned} stocks scored${sc.failures ? `, ${sc.failures} without data` : ""}. Congress: ${sc.congress.error ?? `${sc.congress.read ?? 0} of ${sc.congress.filings ?? 0} filings read`}. 13F: ${sc.smart_money.funds} funds.` : "Runs on the agent's next scan while it is running"}
+        footer="Chance up = model chance plus capped nudges from headlines, Congress trades and fund 13F changes. Above the long threshold buys calls; below the short threshold buys puts.">
+        {sc ? <>
+          {sc.candidates.length > 0 && <div className="flex flex-wrap gap-2 border-b border-line-soft px-4 py-3 text-[12px]">
+            <span className="text-muted">Candidates:</span>{sc.candidates.map((c) => <Badge key={`${c.ticker}${c.play}`} tone="info">{c.ticker} · {PLAY_LABEL[c.play] ?? c.play}</Badge>)}</div>}
+          <div className="overflow-x-auto"><table className="w-full text-[12px]">
+            <thead><tr className="border-b border-line text-left text-muted">{["Stock", "Chance up (5 d)", "Timing", "Picking", "Nudges", "Earnings", "Congress", "Funds"].map((h) =>
+              <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+            <tbody>{sc.signals.map((x) => {
+              const nudges = x.parts ? Object.entries(x.parts).filter(([k]) => !["model", "final"].includes(k)) : [];
+              return (
+                <tr key={x.ticker} className="border-b border-line-soft last:border-0">
+                  <td className="px-3 py-1.5 font-medium text-ink">{x.ticker}</td>
+                  <td className={cn("num px-3 font-medium", x.p == null ? "text-faint" : x.p >= 0.5 ? "text-pos" : "text-neg")}>{pct(x.p)}</td>
+                  <td className="num px-3">{pct(x.p_market)}</td><td className="num px-3">{pct(x.p_selection)}</td>
+                  <td className="num px-3 text-muted">{nudges.length ? nudges.map(([k, a]) => `${k.replace("_", " ")} ${a > 0 ? "+" : ""}${(a * 100).toFixed(1)}`).join(", ") : "—"}</td>
+                  <td className="px-3 text-muted">{x.earnings ? `next ${x.earnings.date}` : x.days_since_earnings != null && x.days_since_earnings < 30 ? `${x.days_since_earnings} d ago, ${x.earnings_reaction == null ? "" : `${(x.earnings_reaction * 100).toFixed(1)}%`}` : "—"}</td>
+                  <td className="num px-3">{x.congress ? `${x.congress.buyers?.length ?? 0} buy / ${x.congress.sellers?.length ?? 0} sell` : "—"}</td>
+                  <td className="num px-3">{x.smart_money ? `+${x.smart_money.adding?.length ?? 0} / −${x.smart_money.cutting?.length ?? 0}` : "—"}</td>
+                </tr>);
+            })}</tbody>
+          </table></div>
+        </> : <Unavailable>No scan yet. Start the agent; it scans during market hours.</Unavailable>}
+      </Card>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- settings
 
 const GROUPS: { title: string; keys: string[]; note?: string }[] = [
-  { title: "Risk limits", keys: ["max_position_pct", "max_sector_pct", "max_invested_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_open_positions", "stop_atr_multiple", "take_profit_atr_multiple"],
- },
+  { title: "Risk limits", keys: ["max_position_pct", "max_sector_pct", "max_invested_pct", "max_options_premium_pct", "cash_buffer_pct", "risk_per_trade_pct", "daily_loss_limit_pct",
+    "max_open_positions", "max_orders_per_day", "stop_atr_multiple", "take_profit_atr_multiple"] },
+  { title: "Options", keys: ["long_threshold", "short_threshold", "option_min_dte", "option_target_dte", "option_max_dte", "option_max_otm_pct", "option_max_spread_pct",
+    "option_min_open_interest", "option_min_volume", "option_take_profit_pct", "option_stop_loss_pct", "option_exit_dte", "option_stale_minutes", "commission_per_contract"] },
+  { title: "Earnings plays", keys: ["earnings_lookahead_days", "straddle_edge", "pead_min_surprise_pct", "pead_min_reaction_pct", "pead_hold_days"] },
+  { title: "Signal mix", keys: ["news_weight", "congress_weight", "smart_money_weight", "price_crosscheck_pct", "max_candidates_per_cycle"],
+    note: "Each weight is the largest shift it can add to the model chance: headlines once, Congress per net member trading, 13F per net fund." },
   { title: "Execution simulation", keys: ["commission_per_share", "commission_min", "half_spread_bps", "slippage_bps", "max_participation", "entry_limit_offset_bps", "stale_price_minutes"] },
   { title: "Schedule and filters", keys: ["scan_interval_minutes", "monitor_interval_seconds", "trade_start_minutes_after_open", "trade_stop_minutes_before_close", "max_new_orders_per_cycle",
     "min_avg_dollar_volume", "min_order_value", "vix_risk_off", "rejection_cooldown_minutes"] },
@@ -580,11 +823,41 @@ const SETTING_HELP: Record<string, [string, string]> = {
   rejection_cooldown_minutes: ["Cooldown after a rejection", "Minutes before a rejected ticker is considered again."],
   max_ai_calls_per_day: ["AI reviews per day", "Caps Gemini usage."],
   ai_min_confidence: ["Min AI confidence", "An entry needs a supporting AI review at or above this confidence (0–1)."],
+  max_options_premium_pct: ["Max premium at risk", "Total option premium held, as a share of equity."],
+  cash_buffer_pct: ["Cash buffer", "Share of equity always left in cash."],
+  max_orders_per_day: ["Max orders per day", "Entries and exits the agent may submit in one day."],
+  long_threshold: ["Buy calls above (0–1)", "Chance up needed for a call."],
+  short_threshold: ["Buy puts below (0–1)", "Chance up under which it buys a put."],
+  option_min_dte: ["Min days to expiry", "Contracts closer to expiry are skipped."],
+  option_target_dte: ["Target days to expiry", "The expiry nearest this is chosen."],
+  option_max_dte: ["Max days to expiry", "Contracts further out are skipped."],
+  option_max_otm_pct: ["Max out of the money (%)", "How far the strike may be from the stock price."],
+  option_max_spread_pct: ["Max bid-ask spread (%)", "Wider quotes are not traded, as a share of the mid price."],
+  option_min_open_interest: ["Min open interest", "Contracts outstanding."],
+  option_min_volume: ["Min volume today", "Contracts traded today."],
+  option_take_profit_pct: ["Take profit at (%)", "Gain on the premium that sells the option."],
+  option_stop_loss_pct: ["Stop loss at (%)", "Loss on the premium that sells the option."],
+  option_exit_dte: ["Close at days to expiry", "Options are sold this close to expiry instead of held."],
+  option_stale_minutes: ["Max option quote age", "Minutes; older option quotes are not traded on."],
+  commission_per_contract: ["Commission per contract", "Simulated fee, in dollars."],
+  earnings_lookahead_days: ["Earnings look-ahead (days)", "Reports within this many days count as upcoming."],
+  straddle_edge: ["Straddle edge", "Buy a straddle when the stock usually moves at least this many times what the options price in."],
+  pead_min_surprise_pct: ["Min EPS surprise (%)", "For post-earnings drift."],
+  pead_min_reaction_pct: ["Min price reaction (%)", "Two-day move after the report, for post-earnings drift."],
+  pead_hold_days: ["Drift hold (trading days)", "Post-earnings-drift positions close after this long."],
+  news_weight: ["Headline weight", "Largest shift from headline sentiment (0–1 scale)."],
+  congress_weight: ["Congress weight", "Shift per net member buying or selling."],
+  smart_money_weight: ["13F fund weight", "Shift per net fund adding or cutting."],
+  price_crosscheck_pct: ["Price cross-check (%)", "Skip a trade when a second price source differs by more."],
+  max_candidates_per_cycle: ["Candidates per scan", "Top-ranked ideas looked at each scan."],
 };
-const BOOLS: Record<string, string> = { require_ai_review: "Require a supporting AI review before any entry", regime_filter: "Block entries when the market regime is risk-off",
+const BOOLS: Record<string, string> = { trade_directional_options: "Buy calls and puts on strong model views", trade_earnings_options: "Trade options around earnings",
+  trade_pead_stocks: "Buy post-earnings drift", require_validated_model: "Only trade model views while the model passes validation", use_news: "Use headline sentiment",
+  use_congress_trades: "Use Congress trade disclosures", use_13f: "Use 13F fund changes", price_crosscheck: "Check prices against a second source", require_ai_review: "Require a supporting AI review before any entry", regime_filter: "Block entries when the market regime is risk-off",
   fractional_shares: "Allow fractional shares", include_watchlists: "Include my watchlist tickers in the universe", include_etfs: "Include liquid ETFs in the universe" };
 
-const PCT_KEYS = new Set(["max_position_pct", "max_sector_pct", "max_invested_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_participation"]);
+const PCT_KEYS = new Set(["max_position_pct", "max_sector_pct", "max_invested_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_participation", "max_options_premium_pct",
+  "cash_buffer_pct", "option_max_otm_pct", "option_max_spread_pct", "option_take_profit_pct", "option_stop_loss_pct", "price_crosscheck_pct"]);
 // Strategy parameter labels, checked against signal_generator.py. Third item: value is a fraction shown as %.
 const PARAM_HELP: Record<string, [string, string, boolean?]> = {
   cross_lookback: ["Cross within (trading days)", "The 50/200-day golden cross must be this recent."],
@@ -601,7 +874,8 @@ const PARAM_HELP: Record<string, [string, string, boolean?]> = {
 const FIXED_TEXT: Record<string, (v: unknown) => string> = {
   margin: (v) => (v ? "Margin is allowed." : "No margin: buys only use available cash."),
   short_selling: (v) => (v ? "Short selling is allowed." : "No short selling."),
-  options_trading: (v) => (v ? "Options trading is allowed." : "No options trading."),
+  options_trading: (v) => (v ? "Options: buying calls and puts only." : "No options trading."),
+  selling_options: (v) => (v ? "Selling options is allowed." : "Never sells options: the most a trade can lose is its premium."),
   execution: (v) => `Execution is ${v}: no real orders are ever sent.`,
   currency: (v) => `All amounts are in ${v}.`,
 };
@@ -628,7 +902,7 @@ function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
   useEffect(() => { if (s) setDraft((d) => ({ ...serverDraft(), ...d })); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (st.data) setSdraft((d) => ({ ...serverStrats(), ...d })); }, [st.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const value = (k: string): SettingsValue => { const t = draft[k]; return typeof t === "boolean" ? t : k === "extra_tickers" ? String(t ?? "") : fromText(k, String(t ?? "")); };
+  const value = (k: string): SettingsValue => { const t = draft[k]; return typeof t === "boolean" ? t : k === "extra_tickers" || k === "blocked_tickers" ? String(t ?? "") : fromText(k, String(t ?? "")); };
   const changed: Record<string, SettingsValue> = s ? Object.fromEntries(Object.keys(s.settings).filter((k) => k in draft && (typeof s.settings[k] === "number" ? Math.abs((value(k) as number) - (s.settings[k] as number)) > 1e-9 || Number.isNaN(value(k)) : value(k) !== s.settings[k])).map((k) => [k, value(k)])) : {};
   const changedStrats = (st.data?.strategies ?? []).filter((x) => { const d = sdraft[x.key]; return d && (d.enabled !== x.enabled || Object.entries(d.params).some(([k, t]) => Math.abs(Number(t) / (PARAM_HELP[k]?.[2] ? 100 : 1) - x.params[k]) > 1e-9)); });
   const dirty = Object.keys(changed).length + changedStrats.length;
@@ -643,7 +917,7 @@ function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
   const discard = () => { setDraft(serverDraft()); setSdraft(serverStrats()); setErrors({}); sessionStorage.removeItem(DRAFT_KEY); };
   const resetDefaults = () => { if (s) { setDraft(Object.fromEntries(Object.entries(s.defaults).map(([k, x]) => [k, typeof x === "boolean" ? x : toText(k, x)]))); setErrors({}); } };
   const save = () => {
-    if (!Object.keys(changed).filter((k) => k !== "extra_tickers" && typeof value(k) === "number").every(check)) return;
+    if (!Object.keys(changed).filter((k) => k !== "extra_tickers" && k !== "blocked_tickers" && typeof value(k) === "number").every(check)) return;
     void run(async () => {
       if (Object.keys(changed).length) await api.post(`${P}/settings`, changed);
       for (const x of changedStrats) {
@@ -681,15 +955,15 @@ function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{risk.keys.filter((k) => k in draft).map(field)}</div>
         </Card>
       )}
-      <Card title="Strategies" subtitle="Turning a strategy off stops new entries from it; open positions keep their exits" footer={st.data?.weight_policy}>
+      {a?.agent.profile !== "aggressive" && <Card title="Strategies" subtitle="Turning a strategy off stops new entries from it; open positions keep their exits" footer={st.data?.weight_policy}>
         <div className="space-y-4">{(st.data?.strategies ?? []).map((x) => sdraft[x.key] && (
           <StrategyRow key={x.key} s={x} d={sdraft[x.key]} onChange={(d) => setSdraft({ ...sdraft, [x.key]: d })} />
         ))}</div>
-      </Card>
+      </Card>}
       {s && (
-        <Card title="More settings" subtitle="Execution costs, schedule, filters and AI review. Defaults suit most uses.">
+        <Card title="More settings" subtitle={a?.agent.profile === "aggressive" ? "Options, earnings plays, signal mix, execution costs and schedule. Defaults suit most uses." : "Execution costs, schedule, filters and AI review. Defaults suit most uses."}>
           <div className="divide-y divide-line-soft">
-            {more.map((g) => (
+            {more.filter((g) => g.keys.some((k) => k in draft)).map((g) => (
               <details key={g.title} className="group py-2">
                 <summary className="flex cursor-pointer list-none items-center gap-2 py-1.5 text-[13.5px] font-medium text-ink [&::-webkit-details-marker]:hidden">
                   <ChevronRight size={14} className="text-muted transition-transform group-open:rotate-90" /> {g.title}
@@ -702,14 +976,17 @@ function SettingsTab({ onDone, a }: { onDone: () => void; a: Account | null }) {
             <details className="group py-2">
               <summary className="flex cursor-pointer list-none items-center gap-2 py-1.5 text-[13.5px] font-medium text-ink [&::-webkit-details-marker]:hidden">
                 <ChevronRight size={14} className="text-muted transition-transform group-open:rotate-90" /> Options and universe
-                {[...Object.keys(BOOLS), "extra_tickers"].some((k) => k in changed) && <Badge tone="warning">edited</Badge>}
+                {[...Object.keys(BOOLS), "extra_tickers", "blocked_tickers"].some((k) => k in changed) && <Badge tone="warning">edited</Badge>}
               </summary>
               <div className="grid gap-x-8 md:grid-cols-2">
-                {Object.entries(BOOLS).map(([k, label]) => <Toggle key={k} label={label} checked={Boolean(draft[k])} onChange={(x) => setDraft({ ...draft, [k]: x })} />)}
+                {Object.entries(BOOLS).filter(([k]) => k in draft).map(([k, label]) => <Toggle key={k} label={label} checked={Boolean(draft[k])} onChange={(x) => setDraft({ ...draft, [k]: x })} />)}
               </div>
               <Field label="Extra tickers" hint="Comma-separated, added to the S&P 500 large caps, ETFs and watchlists" className="pb-3">
                 <Input value={String(draft.extra_tickers ?? "")} onChange={(e) => setDraft({ ...draft, extra_tickers: e.target.value.toUpperCase() })} />
               </Field>
+              {"blocked_tickers" in draft && <Field label="Blocked tickers" hint="Comma-separated; never traded" className="pb-3">
+                <Input value={String(draft.blocked_tickers ?? "")} onChange={(e) => setDraft({ ...draft, blocked_tickers: e.target.value.toUpperCase() })} />
+              </Field>}
             </details>
           </div>
         </Card>
@@ -757,7 +1034,7 @@ function ResetCard({ a, accounts, onDone }: { a: Account | null; accounts: { id:
   const { busy, error, run } = useAction();
   const stopped = a?.agent.state === "STOPPED";
   return (
-    <Card title="Reset paper account" subtitle="Archives the current account with all its trades and decisions, then opens a new $100,000 account. Nothing is deleted.">
+    <Card title="Reset paper account" subtitle={`Archives the current account with all its trades and decisions, then opens a new ${money(a?.starting_balance ?? 100000, 0)} account. Nothing is deleted.`}>
       <div className="flex flex-wrap items-end gap-2">
         <Field label='Type "RESET" to confirm' className="w-56"><Input value={text} onChange={(e) => setText(e.target.value)} aria-label="Reset confirmation" /></Field>
         <Button variant="danger" size="sm" loading={busy} disabled={text !== "RESET" || !stopped}

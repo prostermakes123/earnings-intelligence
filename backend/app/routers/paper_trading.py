@@ -7,16 +7,16 @@ import json
 import threading
 from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal, get_db
 from ..fin_models import utcnow
 from ..paper_trading import config as cfg
-from ..paper_trading import engine, performance_analyzer, scheduler
+from ..paper_trading import aggressive, engine, performance_analyzer, scheduler
 from ..paper_trading import market_scanner as ms
 from ..paper_trading import portfolio_manager as pm
 from ..paper_trading.models import (PaperAccount, PaperAgentLog, PaperOrder, PaperRiskEvent,
@@ -24,7 +24,7 @@ from ..paper_trading.models import (PaperAccount, PaperAgentLog, PaperOrder, Pap
 from ..paper_trading.signal_generator import STRATEGIES
 from ..paper_trading.trade_logger import CATEGORIES, activity
 
-router = APIRouter(prefix="/api/paper-trading", tags=["paper trading"])
+router = APIRouter(tags=["paper trading"])  # mounted twice in main.py: agent #1, and /a/{agent_id}
 evaluation_state = {"running": False, "started_at": None, "finished_at": None, "error": None}
 SIM_LABEL = "Simulated paper trading. No real orders, no real money."
 
@@ -37,21 +37,36 @@ def ts(x):
     return x.isoformat() + "Z" if x else None
 
 
-def _account(session: Session, account_id: int | None) -> PaperAccount:
+def agent_dep(request: Request, session: Session = Depends(get_db)) -> int:
+    """The agent a request is for: /api/paper-trading/a/{agent_id}/..., or agent #1 without the prefix."""
+    raw = request.path_params.get("agent_id", "1")
+    try:
+        aid = int(raw)
+        cfg.agent_row(session, aid)
+    except (ValueError, cfg.UnknownAgent):
+        raise HTTPException(404, f"No paper agent {raw}")
+    return aid
+
+
+def _account(session: Session, account_id: int | None, agent: int = 1) -> PaperAccount:
     if account_id is None:
-        return pm.ensure_account(session)
+        return pm.ensure_account(session, agent)
     acct = session.get(PaperAccount, account_id)
-    if acct is None:
-        raise HTTPException(404, "Account not found")
+    if acct is None or acct.agent_id != agent:
+        raise HTTPException(404, "Account not found for this agent")
     return acct
+
+
+def _account_ids(session: Session, agent: int) -> list[int]:
+    return list(session.scalars(select(PaperAccount.id).where(PaperAccount.agent_id == agent)).all())
 
 
 # ------------------------------------------------------------------ account and state
 
 @router.get("/account")
-def account(account_id: int | None = None, session: Session = Depends(get_db)):
-    acct = _account(session, account_id)
-    settings = cfg.load(session)
+def account(account_id: int | None = None, agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    acct = _account(session, account_id, agent)
+    settings = cfg.load(session, agent)
     v = pm.valuation(session, acct)
     today = ms.session_date(utcnow())
     start = pm.day_start_equity(session, acct, today)
@@ -75,22 +90,24 @@ def account(account_id: int | None = None, session: Session = Depends(get_db)):
         "sector_exposure": [{"sector": k, "value": val, "weight": val / equity if equity else None} for k, val in sorted(sectors.items(), key=lambda kv: -kv[1])],
         "concentration": {"largest": weights[0] if weights else None, "top3": sum(weights[:3]) if weights else None,
                           "invested": float(v["positions_value"]) / equity if equity else None},
-        "reconciliation": pm.reconcile(session, acct), "agent": scheduler.status(session), "fixed": cfg.FIXED,
+        "reconciliation": pm.reconcile(session, acct), "agent": scheduler.status(session, agent),
+        "fixed": cfg.PROFILES[cfg.profile_of(session, agent)]["fixed"],
+        "options_premium": sum(float(p.cost_basis) for p in rows if p.asset_type == "option"),
     }
 
 
 @router.get("/accounts")
-def accounts(session: Session = Depends(get_db)):
-    pm.ensure_account(session)
-    rows = session.scalars(select(PaperAccount).order_by(PaperAccount.id.desc())).all()
+def accounts(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    pm.ensure_account(session, agent)
+    rows = session.scalars(select(PaperAccount).where(PaperAccount.agent_id == agent).order_by(PaperAccount.id.desc())).all()
     return {"accounts": [{"id": a.id, "status": a.status, "starting_balance": f(a.starting_balance), "cash": f(a.cash), "realized_pl": f(a.realized_pl),
                           "created_at": ts(a.created_at), "archived_at": ts(a.archived_at),
                           "trades": session.query(PaperTrade).filter(PaperTrade.account_id == a.id).count()} for a in rows]}
 
 
 @router.get("/positions")
-def positions(account_id: int | None = None, session: Session = Depends(get_db)):
-    acct = _account(session, account_id)
+def positions(account_id: int | None = None, agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    acct = _account(session, account_id, agent)
     equity = float(pm.valuation(session, acct)["equity"])
     out = []
     for p in pm.positions(session, acct):
@@ -100,13 +117,17 @@ def positions(account_id: int | None = None, session: Session = Depends(get_db))
                     "current_price": f(p.last_price), "price_as_of": ts(p.last_price_at), "market_value": value, "cost_basis": f(p.cost_basis),
                     "unrealized_pl": value - float(p.cost_basis), "return_pct": value / float(p.cost_basis) - 1 if p.cost_basis else None,
                     "weight": value / equity if equity else None, "stop_price": f(p.stop_price), "take_profit_price": f(p.take_profit_price),
-                    "strategy": p.strategy, "entry_date": ts(p.opened_at), "entry_decision_id": p.entry_decision_id})
+                    "strategy": p.strategy, "entry_date": ts(p.opened_at), "entry_decision_id": p.entry_decision_id,
+                    "asset_type": p.asset_type or "stock", "underlying": p.underlying, "option_right": p.option_right, "strike": f(p.strike),
+                    "expiry": p.expiry.isoformat() if p.expiry else None,
+                    "contracts": int(p.quantity) // 100 if p.asset_type == "option" else None})
     return {"positions": out, "label": SIM_LABEL}
 
 
 @router.get("/orders")
-def orders(status: str | None = None, ticker: str | None = None, limit: int = 200, account_id: int | None = None, session: Session = Depends(get_db)):
-    acct = _account(session, account_id)
+def orders(status: str | None = None, ticker: str | None = None, limit: int = 200, account_id: int | None = None,
+           agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    acct = _account(session, account_id, agent)
     stmt = select(PaperOrder).where(PaperOrder.account_id == acct.id)
     if status == "open":
         stmt = stmt.where(PaperOrder.status.in_(pm.OPEN_STATUSES))
@@ -154,8 +175,8 @@ def _trade_rows(session: Session, acct: PaperAccount, ticker, side, strategy, st
 @router.get("/trades")
 def trades(ticker: str | None = None, side: str | None = None, strategy: str | None = None, start: date | None = None, end: date | None = None,
            result: str | None = None, status: str | None = None, limit: int = 500, format: str = "json", account_id: int | None = None,
-           session: Session = Depends(get_db)):
-    acct = _account(session, account_id)
+           agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    acct = _account(session, account_id, agent)
     rows = _trade_rows(session, acct, ticker, side, strategy, start, end, result, status, limit)
     if format != "csv":
         return {"trades": rows, "label": SIM_LABEL}
@@ -172,8 +193,9 @@ def trades(ticker: str | None = None, side: str | None = None, strategy: str | N
 
 @router.get("/decisions")
 def decisions(ticker: str | None = None, action: str | None = None, outcome: str | None = None, strategy: str | None = None,
-              limit: int = 200, offset: int = 0, account_id: int | None = None, session: Session = Depends(get_db)):
-    acct = _account(session, account_id)
+              limit: int = 200, offset: int = 0, account_id: int | None = None, agent: int = Depends(agent_dep),
+              session: Session = Depends(get_db)):
+    acct = _account(session, account_id, agent)
     stmt = select(PaperTradeDecision).where(PaperTradeDecision.account_id == acct.id)
     if ticker:
         stmt = stmt.where(PaperTradeDecision.ticker == ticker.upper())
@@ -193,8 +215,11 @@ def decisions(ticker: str | None = None, action: str | None = None, outcome: str
 
 
 @router.get("/activity")
-def activity_log(category: str | None = None, after_id: int | None = None, limit: int = 200, session: Session = Depends(get_db)):
-    stmt = select(PaperAgentLog)
+def activity_log(category: str | None = None, after_id: int | None = None, limit: int = 200, agent: int = Depends(agent_dep),
+                 session: Session = Depends(get_db)):
+    ids = _account_ids(session, agent)
+    mine = PaperAgentLog.account_id.in_(ids)
+    stmt = select(PaperAgentLog).where(or_(mine, PaperAgentLog.account_id.is_(None)) if agent == 1 else mine)
     if category:
         stmt = stmt.where(PaperAgentLog.category == category)
     if after_id:
@@ -205,50 +230,54 @@ def activity_log(category: str | None = None, after_id: int | None = None, limit
 
 
 @router.get("/risk-events")
-def risk_events(limit: int = 200, session: Session = Depends(get_db)):
-    rows = session.scalars(select(PaperRiskEvent).order_by(PaperRiskEvent.id.desc()).limit(min(limit, 2000))).all()
+def risk_events(limit: int = 200, agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    ids = _account_ids(session, agent)
+    mine = PaperRiskEvent.account_id.in_(ids)
+    stmt = select(PaperRiskEvent).where(or_(mine, PaperRiskEvent.account_id.is_(None)) if agent == 1 else mine)
+    rows = session.scalars(stmt.order_by(PaperRiskEvent.id.desc()).limit(min(limit, 2000))).all()
     return {"events": [{"id": r.id, "ts": ts(r.ts), "kind": r.kind, "severity": r.severity, "ticker": r.ticker, "message": r.message,
                         "account_id": r.account_id} for r in rows]}
 
 
 @router.get("/performance")
-def performance(account_id: int | None = None, session: Session = Depends(get_db)):
-    acct = _account(session, account_id)
-    return {**performance_analyzer.compute(session, acct, ms.LiveData()), "label": SIM_LABEL}
+def performance(account_id: int | None = None, agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    acct = _account(session, account_id, agent)
+    plays = aggressive.PLAY_NAMES if cfg.profile_of(session, agent) == "aggressive" else None
+    return {**performance_analyzer.compute(session, acct, ms.LiveData(), plays=plays), "label": SIM_LABEL}
 
 
 # ------------------------------------------------------------------ control
 
-def _control(fn, session: Session):
+def _control(fn, session: Session, agent: int = 1):
     try:
-        return fn(session)
+        return fn(session, agent)
     except ValueError as exc:
         raise HTTPException(409, str(exc))
 
 
 @router.post("/start")
-def start(session: Session = Depends(get_db)):
-    return _control(scheduler.start, session)
+def start(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    return _control(scheduler.start, session, agent)
 
 
 @router.post("/pause")
-def pause(session: Session = Depends(get_db)):
-    return _control(scheduler.pause, session)
+def pause(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    return _control(scheduler.pause, session, agent)
 
 
 @router.post("/resume")
-def resume(session: Session = Depends(get_db)):
-    return _control(scheduler.resume, session)
+def resume(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    return _control(scheduler.resume, session, agent)
 
 
 @router.post("/stop")
-def stop(session: Session = Depends(get_db)):
-    return _control(scheduler.stop, session)
+def stop(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    return _control(scheduler.stop, session, agent)
 
 
 @router.post("/emergency-stop")
-def emergency_stop(session: Session = Depends(get_db)):
-    return _control(scheduler.emergency_stop, session)
+def emergency_stop(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    return _control(scheduler.emergency_stop, session, agent)
 
 
 class ResetBody(BaseModel):
@@ -256,25 +285,25 @@ class ResetBody(BaseModel):
 
 
 @router.post("/reset")
-def reset(body: ResetBody, session: Session = Depends(get_db)):
+def reset(body: ResetBody, agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
     if body.confirm != "RESET":
         raise HTTPException(422, 'Type RESET to confirm. The current account and its history are archived, not deleted.')
-    if cfg.agent_row(session).state not in ("STOPPED",):
+    if cfg.agent_row(session, agent).state not in ("STOPPED",):
         raise HTTPException(409, "Stop the agent before resetting the account")
     if scheduler.cycle_lock.locked():
         raise HTTPException(409, "A cycle is running; try again in a moment")
-    new, old = pm.reset_account(session, utcnow())
+    new, old = pm.reset_account(session, utcnow(), agent)
     return {"archived_account_id": old.id if old else None, "new_account_id": new.id, "cash": f(new.cash)}
 
 
 @router.post("/cycle")
-def run_cycle(session: Session = Depends(get_db)):
+def run_cycle(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
     """Run one full cycle now (normally the scheduler does this)."""
-    if cfg.agent_row(session).state == "STOPPED":
+    if cfg.agent_row(session, agent).state == "STOPPED":
         raise HTTPException(409, "Start the agent first")
     session.close()
     try:
-        return scheduler.run_cycle_now()
+        return scheduler.run_cycle_now(agent_id=agent)
     except scheduler.Busy as exc:
         raise HTTPException(409, str(exc))
     except Exception as exc:
@@ -284,18 +313,20 @@ def run_cycle(session: Session = Depends(get_db)):
 # ------------------------------------------------------------------ settings and strategies
 
 @router.get("/settings")
-def get_settings(session: Session = Depends(get_db)):
-    return {"settings": cfg.load(session), "fixed": cfg.FIXED, "defaults": cfg.DEFAULTS, "ranges": {k: {"min": v[1], "max": v[2]} for k, v in cfg.NUMERIC.items()},
-            "starting_balance": float(cfg.STARTING_BALANCE)}
+def get_settings(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    sch = cfg.PROFILES[cfg.profile_of(session, agent)]
+    return {"settings": cfg.load(session, agent), "fixed": sch["fixed"], "defaults": sch["defaults"], "profile": cfg.profile_of(session, agent),
+            "ranges": {k: {"min": v[1], "max": v[2]} for k, v in sch["numeric"].items()},
+            "starting_balance": f(pm.ensure_account(session, agent).starting_balance)}
 
 
 @router.post("/settings")
-def post_settings(changes: dict = Body(...), session: Session = Depends(get_db)):
+def post_settings(changes: dict = Body(...), agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
     try:
-        merged = cfg.save(session, changes)
+        merged = cfg.save(session, changes, agent)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
-    acct = pm.active_account(session)
+    acct = pm.active_account(session, agent)
     activity(session, "agent", f"Settings changed: {', '.join(f'{k}={v}' for k, v in changes.items())}", account_id=acct.id if acct else None)
     return {"settings": merged}
 
@@ -362,3 +393,60 @@ def update_strategy(key: str, body: StrategyBody, session: Session = Depends(get
     acct = pm.active_account(session)
     activity(session, "agent", f"Strategy {row.name} updated: enabled={row.enabled}, params={engine.params(row)}", account_id=acct.id if acct else None)
     return {"key": key, "enabled": row.enabled, "params": engine.params(row)}
+
+
+# ------------------------------------------------------------------ agents
+
+class NewAgentBody(BaseModel):
+    name: str
+    profile: str = "standard"
+    starting_balance: float = 100_000
+
+
+@router.get("/agents")
+def list_agents(session: Session = Depends(get_db)):
+    out = []
+    for row in cfg.agents(session):
+        acct = pm.ensure_account(session, row.id)
+        v = pm.valuation(session, acct)
+        out.append({"id": row.id, "name": row.name, "profile": row.profile or "standard", "state": row.state, "emergency_stop": row.emergency_stop,
+                    "account_id": acct.id, "equity": f(v["equity"]), "starting_balance": f(acct.starting_balance),
+                    "total_return": float(v["equity"]) / float(acct.starting_balance) - 1, "positions": v["positions"],
+                    "last_cycle_at": ts(row.last_cycle_at)})
+    return {"agents": out, "profiles": {k: v["label"] for k, v in cfg.PROFILES.items()}, "label": SIM_LABEL}
+
+
+@router.post("/agents")
+def create_agent(body: NewAgentBody, session: Session = Depends(get_db)):
+    if not 1_000 <= body.starting_balance <= 10_000_000:
+        raise HTTPException(422, "Starting balance must be between $1,000 and $10,000,000 (virtual money)")
+    try:
+        row = cfg.create_agent(session, body.name, body.profile)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    acct = pm.ensure_account(session, row.id, pm.D(round(body.starting_balance, 2)), row.name)
+    activity(session, "agent", f"Agent #{row.id} '{row.name}' created ({cfg.PROFILES[row.profile]['label']}), stopped until started", account_id=acct.id)
+    return {"id": row.id, "name": row.name, "profile": row.profile, "account_id": acct.id, "cash": f(acct.cash)}
+
+
+# ------------------------------------------------------------------ the quant model (aggressive agents)
+
+def _train_now():
+    from ..quant import model
+    def tickers():
+        with SessionLocal() as s2:
+            return aggressive.universe(s2, cfg.AGGRESSIVE_DEFAULTS)
+    return model.train_async(ms.LiveData, tickers, utcnow)
+
+
+@router.get("/quant")
+def quant_state(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
+    from ..quant import model
+    scan = aggressive.last_scan.get(agent)
+    return {"report": model.report(), "training": model.state, "scan": scan and {**scan, "signals": scan["signals"][:40]},
+            "profile": cfg.profile_of(session, agent), "label": SIM_LABEL}
+
+
+@router.post("/quant/train")
+def quant_train():
+    return _train_now()

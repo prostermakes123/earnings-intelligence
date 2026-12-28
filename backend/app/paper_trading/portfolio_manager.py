@@ -48,31 +48,36 @@ def shares(x, fractional: bool) -> Decimal:
 
 # ------------------------------------------------------------------ account lifecycle
 
-def active_account(session: Session) -> PaperAccount | None:
-    return session.scalar(select(PaperAccount).where(PaperAccount.status == "active").order_by(PaperAccount.id.desc()))
+def active_account(session: Session, agent_id: int = 1) -> PaperAccount | None:
+    return session.scalar(select(PaperAccount).where(PaperAccount.status == "active", PaperAccount.agent_id == agent_id)
+                          .order_by(PaperAccount.id.desc()))
 
 
-def ensure_account(session: Session) -> PaperAccount:
-    """Create the $100,000 account once. Restarts reuse the stored account; nothing resets it automatically."""
-    acct = active_account(session)
+def ensure_account(session: Session, agent_id: int = 1, starting_balance: Decimal | None = None, name: str | None = None) -> PaperAccount:
+    """Create the agent's virtual account once ($100,000 unless chosen at creation). Restarts reuse the stored account;
+    nothing resets it automatically."""
+    acct = active_account(session, agent_id)
     if acct is None:
-        acct = PaperAccount(starting_balance=STARTING_BALANCE, cash=STARTING_BALANCE, realized_pl=Decimal(0), fees_paid=Decimal(0))
+        start = D(starting_balance) if starting_balance else STARTING_BALANCE
+        acct = PaperAccount(agent_id=agent_id, starting_balance=start, cash=start, realized_pl=Decimal(0), fees_paid=Decimal(0),
+                            **({"name": name} if name else {}))
         session.add(acct)
         session.commit()
-        activity(session, "agent", f"Paper trading account #{acct.id} created with ${STARTING_BALANCE:,.2f} virtual cash", account_id=acct.id)
+        activity(session, "agent", f"Paper trading account #{acct.id} created for agent #{agent_id} with ${acct.starting_balance:,.2f} virtual cash",
+                 account_id=acct.id)
     return acct
 
 
-def reset_account(session: Session, now: datetime) -> tuple[PaperAccount, PaperAccount | None]:
-    """Archive the active account with all its history, then open a fresh $100,000 account."""
-    old = active_account(session)
+def reset_account(session: Session, now: datetime, agent_id: int = 1) -> tuple[PaperAccount, PaperAccount | None]:
+    """Archive the agent's active account with all its history, then open a fresh one with the same starting balance."""
+    old = active_account(session, agent_id)
     if old is not None:
         for order in session.scalars(select(PaperOrder).where(PaperOrder.account_id == old.id, PaperOrder.status.in_(OPEN_STATUSES))).all():
             order.status, order.reject_reason, order.updated_at = "CANCELLED", "Account archived by reset", now
         old.status, old.archived_at = "archived", now
         session.commit()
         activity(session, "agent", f"Account #{old.id} archived (positions frozen, history kept)", account_id=old.id)
-    return ensure_account(session), old
+    return ensure_account(session, agent_id, old.starting_balance if old else None, old.name if old else None), old
 
 
 # ------------------------------------------------------------------ fills
@@ -102,6 +107,9 @@ def apply_fill(session: Session, acct: PaperAccount, order: PaperOrder, qty: Dec
                                 cost_basis=Decimal(0), strategy=order.strategy, opened_at=now, entry_decision_id=order.decision_id,
                                 stop_price=price6(bracket["stop"]) if bracket.get("stop") else None,
                                 take_profit_price=price6(bracket["take_profit"]) if bracket.get("take_profit") else None)
+            if bracket.get("asset_type") == "option":  # quantity is in units: 100 units = 1 contract, price = premium per share
+                pos.asset_type, pos.underlying, pos.option_right = "option", bracket["underlying"], bracket["right"]
+                pos.strike, pos.expiry = price6(bracket["strike"]), date.fromisoformat(bracket["expiry"])
             session.add(pos)
         pos.quantity = pos.quantity + qty
         pos.cost_basis = money(pos.cost_basis + total)

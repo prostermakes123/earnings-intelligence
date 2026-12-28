@@ -20,6 +20,7 @@ class PaperAccount(Base):
     id = Column(Integer, primary_key=True)
     name = Column(String(120), nullable=False, default="AI Paper Trading Agent")
     status = Column(String(16), nullable=False, default="active", index=True)  # active | archived
+    agent_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)  # the agent that trades it
     currency = Column(String(8), nullable=False, default="USD")
     starting_balance = Column(MONEY, nullable=False)
     cash = Column(MONEY, nullable=False)
@@ -50,7 +51,7 @@ class PaperPosition(Base):
     __table_args__ = (UniqueConstraint("account_id", "ticker", name="uq_paper_position"),)
     id = Column(Integer, primary_key=True)
     account_id = Column(Integer, ForeignKey("paper_trading_accounts.id"), nullable=False, index=True)
-    ticker = Column(String(16), nullable=False)
+    ticker = Column(String(32), nullable=False)
     name = Column(String(255), nullable=False, default="")
     sector = Column(String(120), nullable=False, default="Unknown")
     quantity = Column(QTY, nullable=False)
@@ -63,6 +64,11 @@ class PaperPosition(Base):
     entry_decision_id = Column(Integer, nullable=True)
     last_price = Column(PRICE, nullable=True)
     last_price_at = Column(DateTime, nullable=True)
+    asset_type = Column(String(8), nullable=False, default="stock", server_default="stock")  # stock | option
+    underlying = Column(String(16), nullable=True)   # options: the stock; quantity is in units (100 units = 1 contract)
+    option_right = Column(String(4), nullable=True)  # call | put
+    strike = Column(PRICE, nullable=True)
+    expiry = Column(Date, nullable=True)
 
 
 class PaperOrder(Base):
@@ -70,7 +76,7 @@ class PaperOrder(Base):
     id = Column(Integer, primary_key=True)
     account_id = Column(Integer, ForeignKey("paper_trading_accounts.id"), nullable=False, index=True)
     idempotency_key = Column(String(200), nullable=False, unique=True)
-    ticker = Column(String(16), nullable=False, index=True)
+    ticker = Column(String(32), nullable=False, index=True)
     side = Column(String(4), nullable=False)                 # BUY | SELL
     order_type = Column(String(16), nullable=False)          # market | limit | stop | take_profit
     time_in_force = Column(String(4), nullable=False, default="day")  # day | gtc
@@ -97,7 +103,7 @@ class PaperTrade(Base):
     id = Column(Integer, primary_key=True)
     account_id = Column(Integer, ForeignKey("paper_trading_accounts.id"), nullable=False, index=True)
     order_id = Column(Integer, ForeignKey("paper_orders.id"), nullable=False, index=True)
-    ticker = Column(String(16), nullable=False, index=True)
+    ticker = Column(String(32), nullable=False, index=True)
     name = Column(String(255), nullable=False, default="")
     side = Column(String(4), nullable=False)
     order_type = Column(String(16), nullable=False)
@@ -125,7 +131,7 @@ class PaperTradeDecision(Base):
     account_id = Column(Integer, ForeignKey("paper_trading_accounts.id"), nullable=False, index=True)
     cycle_id = Column(String(40), nullable=False, default="")
     ts = Column(DateTime, nullable=False, default=utcnow, index=True)
-    ticker = Column(String(16), nullable=False, index=True)
+    ticker = Column(String(32), nullable=False, index=True)
     action = Column(String(4), nullable=False)          # BUY | SELL | HOLD
     outcome = Column(String(20), nullable=False)        # submitted | rejected | hold | skipped
     strategy = Column(String(40), nullable=False, default="")
@@ -145,9 +151,11 @@ class PaperTradeDecision(Base):
 
 
 class PaperAgentSettings(Base):
-    """Single row (id=1): agent state and configuration."""
+    """One row per agent (id=1 is the original agent): state and configuration."""
     __tablename__ = "paper_agent_settings"
     id = Column(Integer, primary_key=True)
+    name = Column(String(120), nullable=False, default="AI Paper Trading Agent", server_default="AI Paper Trading Agent")
+    profile = Column(String(20), nullable=False, default="standard", server_default="standard")  # standard | aggressive
     state = Column(String(12), nullable=False, default="STOPPED")
     emergency_stop = Column(Boolean, nullable=False, default=False)
     settings_json = Column(Text, nullable=False, default="{}")
@@ -165,7 +173,7 @@ class PaperAgentLog(Base):
     ts = Column(DateTime, nullable=False, default=utcnow, index=True)
     category = Column(String(24), nullable=False, index=True)
     level = Column(String(8), nullable=False, default="info")
-    ticker = Column(String(16), nullable=True)
+    ticker = Column(String(32), nullable=True)
     message = Column(Text, nullable=False)
     data_json = Column(Text, nullable=False, default="{}")
 
@@ -206,6 +214,6 @@ class PaperRiskEvent(Base):
     ts = Column(DateTime, nullable=False, default=utcnow, index=True)
     kind = Column(String(40), nullable=False, index=True)
     severity = Column(String(8), nullable=False, default="warning")
-    ticker = Column(String(16), nullable=True)
+    ticker = Column(String(32), nullable=True)
     message = Column(Text, nullable=False)
     data_json = Column(Text, nullable=False, default="{}")
