@@ -26,7 +26,7 @@ from .models import PaperOrder
 from .trade_logger import activity, risk_event
 
 log = logging.getLogger("paper_trading")
-cycle_lock = threading.Lock()
+_locks: dict[int, threading.Lock] = {}
 MAX_CONSECUTIVE_ERRORS = 3
 TICK_SECONDS = 15
 CLOSED_MARKET_INTERVAL = timedelta(hours=1)
@@ -35,6 +35,11 @@ _resumed_logged: set[int] = set()
 
 class Busy(Exception):
     pass
+
+
+def lock_for(agent_id: int) -> threading.Lock:
+    """One lock per agent: agents run side by side, but one agent never runs two cycles at once."""
+    return _locks.setdefault(agent_id, threading.Lock())
 
 
 def _engine(session, agent_id: int):
@@ -50,7 +55,7 @@ def status(session, agent_id: int = 1) -> dict:
     now = utcnow()
     return {"agent_id": row.id, "name": row.name, "profile": row.profile or "standard", "state": row.state, "emergency_stop": row.emergency_stop, "last_cycle_at": row.last_cycle_at.isoformat() + "Z" if row.last_cycle_at else None,
             "last_monitor_at": row.last_monitor_at.isoformat() + "Z" if row.last_monitor_at else None, "last_error": row.last_error,
-            "consecutive_errors": row.consecutive_errors, "cycle_running": cycle_lock.locked(),
+            "consecutive_errors": row.consecutive_errors, "cycle_running": lock_for(agent_id).locked(),
             "market": ms.market_status(now, settings), "scan_interval_minutes": settings["scan_interval_minutes"]}
 
 
@@ -129,13 +134,14 @@ def emergency_stop(session, agent_id: int = 1) -> dict:
 
 def run_cycle_now(data=None, ai_review=None, now: datetime | None = None, monitor_only: bool = False, agent_id: int = 1) -> dict:
     """Run one cycle under the lock (used by the loop and the 'run now' endpoint)."""
-    if not cycle_lock.acquire(blocking=False):
+    lock = lock_for(agent_id)
+    if not lock.acquire(blocking=False):
         raise Busy("A cycle is already running")
     try:
         with SessionLocal() as session:
             return _run_locked(session, data or ms.LiveData(), ai_review, now or utcnow(), monitor_only, agent_id)
     finally:
-        cycle_lock.release()
+        lock.release()
 
 
 def _run_locked(session, data, ai_review, now: datetime, monitor_only: bool, agent_id: int = 1) -> dict:
@@ -172,8 +178,8 @@ def _run_locked(session, data, ai_review, now: datetime, monitor_only: bool, age
         raise
 
 
-def tick(data=None, ai_review=None, now: datetime | None = None) -> str:
-    """Run whatever is due for every agent. Returns what agent #1 did (the others are in the activity log)."""
+def housekeeping(data=None, now: datetime | None = None) -> list[int]:
+    """Shared work (daily summaries, weekly model retraining); returns the agent ids."""
     now = now or utcnow()
     with SessionLocal() as session:
         try:
@@ -186,7 +192,13 @@ def tick(data=None, ai_review=None, now: datetime | None = None) -> str:
         wants_model = any((a.profile or "standard") == "aggressive" and a.state not in ("STOPPED", "STARTING") for a in rows)
     if wants_model and data is None:
         _retrain_if_stale(now)
-    results = {aid: tick_agent(aid, data, ai_review, now) for aid in ids}
+    return ids
+
+
+def tick(data=None, ai_review=None, now: datetime | None = None) -> str:
+    """Run whatever is due for every agent, one after another. Returns what agent #1 did. (The loop runs agents in parallel.)"""
+    now = now or utcnow()
+    results = {aid: tick_agent(aid, data, ai_review, now) for aid in housekeeping(data, now)}
     return results.get(1, "idle")
 
 
@@ -232,11 +244,24 @@ def tick_agent(agent_id: int, data=None, ai_review=None, now: datetime | None = 
     return "cycle" if cycle_due else "monitor"
 
 
+def _safe_tick(agent_id: int) -> str:
+    try:
+        return tick_agent(agent_id)
+    except Exception:
+        log.exception("Paper trading tick failed (agent #%s)", agent_id)
+        return "error"
+
+
 async def agent_loop() -> None:
+    """Every agent on its own timer: a slow cycle in one agent never delays another agent's stop checks."""
     await asyncio.sleep(10)
+    running: dict[int, asyncio.Task] = {}
     while True:
         try:
-            await asyncio.to_thread(tick)
+            for aid in await asyncio.to_thread(housekeeping):
+                task = running.get(aid)
+                if task is None or task.done():
+                    running[aid] = asyncio.create_task(asyncio.to_thread(_safe_tick, aid))
         except Exception:
             log.exception("Paper trading loop tick failed")
         await asyncio.sleep(TICK_SECONDS)

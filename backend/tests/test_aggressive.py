@@ -159,6 +159,54 @@ def test_aggressive_risk_checks():
     assert ag.budget(S, 100_000, 11_000, 0, 1.0) == pytest.approx(1_000)  # never into the 10% cash buffer
 
 
+def test_exposure_volatility_and_live_checks():
+    calls = [{"underlying": t, "kind": "option", "cost": 100.0, "value": 100.0, "direction": "up", "sector": "Health"} for t in "BCDEF"]
+    assert "max_same_direction" in risk(positions=calls, direction="up")[1]          # 5 names already bet up
+    assert risk(positions=calls, direction="down")[0]["approved"]                     # a put is still allowed
+    assert risk(positions=calls, direction="neutral")[0]["approved"]                  # and so is a straddle
+    straddle = [{"underlying": "B", "kind": "option", "cost": 1.0, "value": 1.0, "direction": d, "sector": "Health"} for d in ("up", "down")]
+    assert ag._exposure(straddle, [])["B"]["direction"] == "neutral"
+    tech = [{"underlying": "T", "kind": "option", "cost": 1.0, "value": 29_000.0, "direction": "up", "sector": "Technology"}]
+    s = {**S, "max_invested_pct": 0.95, "max_options_premium_pct": 0.9}
+    assert "max_sector_exposure" in risk(s=s, positions=tech, sector="Technology", direction="down")[1]
+    assert risk(s=s, positions=tech, sector="Energy", direction="down")[0]["approved"]
+    assert "option_price_vs_volatility" in risk(vol={"iv": 0.60, "rv": 0.30})[1]   # 2x realized: too expensive
+    assert risk(vol={"iv": 0.40, "rv": 0.30})[0]["approved"]
+    assert risk(vol={"iv": None, "rv": 0.30})[0]["approved"]                        # unknown IV: skipped, and logged
+    assert "model_live" in risk(live={"blocked": True, "reason": "live AUC low"})[1]
+    assert risk(live={"blocked": True}, needs_model=False)[0]["approved"]           # straddles and drift do not need the model
+
+
+def test_live_tracking_records_once_resolves_and_blocks(session):
+    from app.quant import tracking
+    days = [date(2026, 10, 1) + timedelta(days=i) for i in range(60)]
+    iso = [d.isoformat() for d in days]
+    rng = np.random.default_rng(1)
+    frames, s = {}, {**S, "live_min_days": 20}
+    for k in range(12):
+        t = f"T{k}"
+        frames[t] = {"dates": iso, "close": 100 * np.cumprod(1 + rng.normal(0, 0.01, len(days)))}
+    for i, d in enumerate(days[:40]):  # forecasts that are always wrong: high when the stock then falls
+        sig = {}
+        for t, fr in frames.items():
+            up = fr["close"][i + 5] > fr["close"][i]
+            sig[t] = {"p_model": 0.3 if up else 0.7, "p_market": 0.5, "p_selection": 0.5, "as_of": iso[i]}
+        assert tracking.record(session, sig, "x") == 12
+        assert tracking.record(session, sig, "x") == 0  # once per stock per day
+    assert tracking.resolve(session, frames, days[-1]) == 40 * 12
+    st = tracking.stats(session, s)
+    assert st["days"] == 40 and st["auc"] == 0.0 and st["blocked"] and "paused" in st["reason"]
+    assert not tracking.stats(session, {**s, "live_min_days": 50})["blocked"]  # too early to judge
+    assert not tracking.stats(session, {**s, "live_check": False})["blocked"]
+
+
+def test_agent_locks_are_independent():
+    a, b = scheduler.lock_for(1), scheduler.lock_for(2)
+    assert a is scheduler.lock_for(1) and a is not b
+    with a:
+        assert not b.locked()
+
+
 def test_combined_probability_is_bounded():
     p = ag.combined_probability(0.6, S, {"score": 1.0}, {"buyers": ["a", "b", "c"], "sellers": []}, {"adding": list("abcdef"), "cutting": []})
     assert p["news"] == S["news_weight"] and p["congress"] == 2 * S["congress_weight"] and p["smart_money"] == 3 * S["smart_money_weight"]

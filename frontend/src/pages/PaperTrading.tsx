@@ -100,11 +100,13 @@ export default function PaperTrading() {
   const known = !agents.data || list.some((x) => x.id === agentId);
   const id = known ? agentId : 1; // a deleted or unknown agent falls back to agent #1
   P = agentBase(id);
-  const pick = (n: number) => { localStorage.setItem(AGENT_KEY, String(n)); setAgentId(n); };
+  const [comparing, setComparing] = useState(false);
+  const pick = (n: number) => { localStorage.setItem(AGENT_KEY, String(n)); setAgentId(n); setComparing(false); };
   return (
     <div className="space-y-4 animate-fade-up">
-      <AgentBar agents={list} current={id} onPick={pick} profiles={agents.data?.profiles ?? {}} onCreated={(n) => { setAv((x) => x + 1); pick(n); }} />
-      <AgentView key={id} onChange={() => setAv((x) => x + 1)} />
+      <AgentBar agents={list} current={comparing ? null : id} onPick={pick} onCompare={() => setComparing(true)} profiles={agents.data?.profiles ?? {}}
+        onCreated={(n) => { setAv((x) => x + 1); pick(n); }} />
+      {comparing ? <CompareView /> : <AgentView key={id} onChange={() => setAv((x) => x + 1)} />}
     </div>
   );
 }
@@ -164,8 +166,8 @@ function AgentView({ onChange }: { onChange: () => void }) {
 
 // ---------------------------------------------------------------- agents
 
-function AgentBar({ agents, current, onPick, profiles, onCreated }: { agents: AgentRow[]; current: number; onPick: (id: number) => void;
-  profiles: Record<string, string>; onCreated: (id: number) => void }) {
+function AgentBar({ agents, current, onPick, onCompare, profiles, onCreated }: { agents: AgentRow[]; current: number | null; onPick: (id: number) => void;
+  onCompare: () => void; profiles: Record<string, string>; onCreated: (id: number) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <nav aria-label="Paper agents" className="flex flex-wrap items-center gap-2">
@@ -180,6 +182,9 @@ function AgentBar({ agents, current, onPick, profiles, onCreated }: { agents: Ag
           <span className={cn("num text-[12px]", tone(x.total_return))}>{pct(x.total_return)}</span>
         </button>
       ))}
+      {agents.length > 1 && <button type="button" onClick={onCompare} aria-current={current === null ? "page" : undefined}
+        className={cn("min-h-9 rounded-lg border px-3 py-1.5 text-[13px] transition-colors",
+          current === null ? "border-accent/60 bg-accent/10 text-ink" : "border-line text-muted hover:border-line-strong hover:text-ink")}>Compare</button>}
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)}><Plus size={12} /> New agent</Button>
       {open && <NewAgentDialog profiles={profiles} onClose={() => setOpen(false)} onCreated={(n) => { setOpen(false); onCreated(n); }} />}
     </nav>
@@ -673,6 +678,56 @@ function Activity({ v }: { v: number }) {
   );
 }
 
+// ---------------------------------------------------------------- compare agents
+
+interface CompareRow { id: number; name: string; profile: string; state: State; since: string; equity: number; total_return: number; max_drawdown: number;
+  sharpe: number | null; win_rate: number | null; profit_factor: number | null; closed_trades: number; fills: number; spy_return: number | null;
+  curve: { date: string; ret: number }[]; spy_curve: { date: string; ret: number }[] }
+
+function CompareView() {
+  const r = usePoll<{ agents: CompareRow[] }>(`/paper-trading/compare`, 0, 120000);
+  const list = r.data?.agents ?? [];
+  const rows = useMemo(() => {
+    const map = new Map<string, Record<string, number | string>>();
+    const put = (d: string, k: string, v: number) => { const x = map.get(d) ?? { date: d }; x[k] = v; map.set(d, x); };
+    for (const a of list) for (const c of a.curve) put(c.date, `a${a.id}`, c.ret);
+    const oldest = [...list].sort((a, b) => a.since.localeCompare(b.since))[0];  // S&P from the earliest start
+    for (const c of oldest?.spy_curve ?? []) put(c.date, "spy", c.ret);
+    return [...map.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }, [list]);
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Compare agents" description="Every paper agent side by side, each measured from the day its current account opened. All virtual money." />
+      <ErrorBox message={r.error} />
+      <Card title="Return since start" subtitle="Each agent from its own start; the S&P 500 (SPY, dividends reinvested) from the earliest start">
+        {rows.length < 5 ? <Unavailable>Not enough history yet: the chart appears after five trading days ({rows.length} so far).</Unavailable>
+          : <LineChartSimple data={rows} zero yFormat={(x) => frac(x, 1, true)} series={[
+            ...list.map((a, i) => ({ key: `a${a.id}`, name: a.name, color: ["#00C805", "#FFB020", "#8FAFD6", "#C77DFF"][i % 4], width: 2.2 })),
+            { key: "spy", name: "S&P 500 (SPY)", dashed: true, color: "#9BA0A6", width: 1.2 }]} />}
+      </Card>
+      <Card title="Scorecard" bodyClass="p-0" footer="Fewer than 30 closed trades is too few to judge an edge. Max drawdown is the largest fall from a peak.">
+        <div className="overflow-x-auto"><table className="w-full text-[12px]">
+          <thead><tr className="border-b border-line text-left text-muted">{["Agent", "Since", "Equity", "Return", "S&P same period", "Max drawdown", "Sharpe",
+            "Win rate", "Profit factor", "Closed trades"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+          <tbody>{list.map((a) => (
+            <tr key={a.id} className="border-b border-line-soft last:border-0">
+              <td className="px-3 py-1.5"><span className="font-medium text-ink">{a.name}</span> {a.profile === "aggressive" && <Badge tone="warning">Aggressive</Badge>}</td>
+              <td className="whitespace-nowrap px-3">{when(a.since)}</td>
+              <td className="num px-3">{money(a.equity)}</td>
+              <td className="num px-3"><Change value={a.total_return} /></td>
+              <td className="num px-3"><Change value={a.spy_return} /></td>
+              <td className="num px-3 text-neg">{pct(a.max_drawdown)}</td>
+              <td className="num px-3">{num(a.sharpe)}</td>
+              <td className="num px-3">{pct(a.win_rate)}</td>
+              <td className="num px-3">{num(a.profit_factor)}</td>
+              <td className="num px-3">{a.closed_trades}{a.closed_trades < 30 && a.closed_trades > 0 && <span className="text-warn" title="Fewer than 30 trades"> *</span>}</td>
+            </tr>))}</tbody>
+        </table></div>
+      </Card>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- quant model
 
 interface Win { auc?: number | null; ic?: number | null; spread?: number | null; base_rate?: number | null; long_hit_rate?: number | null; short_hit_rate?: number | null;
@@ -686,7 +741,10 @@ interface QuantReport { trained_at: string; horizon_days: number; rows: number; 
 interface Signal { ticker: string; p: number | null; p_model: number | null; p_market: number | null; p_selection: number | null; parts: Record<string, number> | null;
   as_of: string; earnings: { date: string; hour?: string } | null; congress: { buyers?: string[]; sellers?: string[] } | null;
   smart_money: { adding?: string[]; cutting?: string[] } | null; days_since_earnings: number | null; earnings_reaction: number | null }
-interface QuantResp { report: QuantReport | null; training: { running: boolean; started_at: string | null; finished_at: string | null; error: string | null; progress: string };
+interface LiveStats { predictions: number; days: number; auc: number | null; recent_auc: number | null; base_rate: number | null; long_hit_rate: number | null;
+  long_n: number; short_hit_rate: number | null; short_n: number; ic: number | null; first: string | null; last: string | null; pending: boolean; blocked: boolean;
+  reason: string; min_days: number; min_auc: number; enabled: boolean }
+interface QuantResp { live?: LiveStats; report: QuantReport | null; training: { running: boolean; started_at: string | null; finished_at: string | null; error: string | null; progress: string };
   scan: { ts: string; model: { loaded: boolean; validated: boolean; trained_at: string | null }; scanned: number; failures: number;
     candidates: { ticker: string; play: string; score: number }[]; signals: Signal[];
     congress: { filings?: number; read?: number; error?: string }; smart_money: { funds: number; problems: string[] } } | null }
@@ -699,6 +757,7 @@ function QuantModel({ v }: { v: number }) {
   const r = usePoll<QuantResp>(`${P}/quant?n=${n}`, v, 15000);
   const { busy, error, run } = useAction();
   const q = r.data, rep = q?.report, tr = q?.training, sc = q?.scan;
+  const live = q?.live;
   const imp = rep ? (Array.isArray(rep.importance) ? { market: rep.importance, selection: [] } : rep.importance) : null;
   return (
     <div className="space-y-4">
@@ -723,6 +782,20 @@ function QuantModel({ v }: { v: number }) {
           </div>
         </> : !tr?.running && <Unavailable>No model yet. Train it to score stocks; until then only earnings and post-earnings-drift trades can run.</Unavailable>}
       </Card>
+      {live && (
+        <Card title="Live results" subtitle={live.predictions ? `${num(live.predictions, 0)} forecasts scored over ${live.days} trading days, ${live.first} to ${live.last}`
+          : "Each forecast is scored 5 trading days after it is made"}
+          footer="One forecast per stock per day, stored on the first scan and scored against the closing price 5 trading days later: a test on data the model has never seen. The live check pauses call and put trades if the AUC falls below the limit once there is enough history.">
+          <p className={cn("mb-3 text-[13px]", live.blocked ? "font-medium text-neg" : "text-muted")}>{live.blocked ? "Paused: " : ""}{live.reason}
+            {!live.predictions && live.pending ? ". The first forecasts are waiting for their outcome." : ""}</p>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Metric label="Live AUC" value={f3(live.auc)} sub={`last 20 days ${f3(live.recent_auc)}; pauses below ${live.min_auc}`} />
+            <Metric label="Hit rate when long" value={pct(live.long_hit_rate)} sub={`${live.long_n} forecasts; ${pct(live.base_rate)} of all went up`} />
+            <Metric label="Hit rate when short" value={pct(live.short_hit_rate)} sub={`${live.short_n} forecasts`} />
+            <Metric label="Stock-picking IC" value={live.ic == null ? "—" : live.ic.toFixed(4)} sub="average same-day rank correlation" />
+          </div>
+        </Card>
+      )}
       {rep && rep.folds.length > 0 && (
         <Card title="Walk-forward test windows" bodyClass="p-0" subtitle="Each window is scored by models trained only on data that ended 5 trading days before it" footer={rep.caveats.join(" ")}>
           <div className="overflow-x-auto"><table className="w-full text-[12px]">
@@ -784,9 +857,11 @@ function QuantModel({ v }: { v: number }) {
 
 const GROUPS: { title: string; keys: string[]; note?: string }[] = [
   { title: "Risk limits", keys: ["max_position_pct", "max_sector_pct", "max_invested_pct", "max_options_premium_pct", "cash_buffer_pct", "risk_per_trade_pct", "daily_loss_limit_pct",
-    "max_open_positions", "max_orders_per_day", "stop_atr_multiple", "take_profit_atr_multiple"] },
+    "max_open_positions", "max_orders_per_day", "max_same_direction", "stop_atr_multiple", "take_profit_atr_multiple"] },
   { title: "Options", keys: ["long_threshold", "short_threshold", "option_min_dte", "option_target_dte", "option_max_dte", "option_max_otm_pct", "option_max_spread_pct",
-    "option_min_open_interest", "option_min_volume", "option_take_profit_pct", "option_stop_loss_pct", "option_exit_dte", "option_stale_minutes", "commission_per_contract"] },
+    "option_min_open_interest", "option_min_volume", "max_iv_to_rv", "option_take_profit_pct", "option_stop_loss_pct", "option_exit_dte", "option_stale_minutes", "commission_per_contract"] },
+  { title: "Live model check", keys: ["live_min_days", "live_min_auc"],
+    note: "Pauses call and put trades when the model's live accuracy falls below the limit. Turn it off under Options and universe." },
   { title: "Earnings plays", keys: ["earnings_lookahead_days", "straddle_edge", "pead_min_surprise_pct", "pead_min_reaction_pct", "pead_hold_days"] },
   { title: "Signal mix", keys: ["news_weight", "congress_weight", "smart_money_weight", "price_crosscheck_pct", "max_candidates_per_cycle"],
     note: "Each weight is the largest shift it can add to the model chance: headlines once, Congress per net member trading, 13F per net fund." },
@@ -825,6 +900,10 @@ const SETTING_HELP: Record<string, [string, string]> = {
   ai_min_confidence: ["Min AI confidence", "An entry needs a supporting AI review at or above this confidence (0–1)."],
   max_options_premium_pct: ["Max premium at risk", "Total option premium held, as a share of equity."],
   cash_buffer_pct: ["Cash buffer", "Share of equity always left in cash."],
+  max_same_direction: ["Max names betting one way", "Calls and stock bet up, puts bet down; straddles count as neither."],
+  max_iv_to_rv: ["Max implied vs realized volatility", "Skips calls and puts priced at more than this many times the stock's last-20-day volatility."],
+  live_min_days: ["Live days before judging", "Trading days of scored live forecasts before the check can pause trades."],
+  live_min_auc: ["Pause below live AUC", "0.5 is chance."],
   max_orders_per_day: ["Max orders per day", "Entries and exits the agent may submit in one day."],
   long_threshold: ["Buy calls above (0–1)", "Chance up needed for a call."],
   short_threshold: ["Buy puts below (0–1)", "Chance up under which it buys a put."],
@@ -853,7 +932,7 @@ const SETTING_HELP: Record<string, [string, string]> = {
 };
 const BOOLS: Record<string, string> = { trade_directional_options: "Buy calls and puts on strong model views", trade_earnings_options: "Trade options around earnings",
   trade_pead_stocks: "Buy post-earnings drift", require_validated_model: "Only trade model views while the model passes validation", use_news: "Use headline sentiment",
-  use_congress_trades: "Use Congress trade disclosures", use_13f: "Use 13F fund changes", price_crosscheck: "Check prices against a second source", require_ai_review: "Require a supporting AI review before any entry", regime_filter: "Block entries when the market regime is risk-off",
+  use_congress_trades: "Use Congress trade disclosures", use_13f: "Use 13F fund changes", live_check: "Pause model trades when live accuracy drops", price_crosscheck: "Check prices against a second source", require_ai_review: "Require a supporting AI review before any entry", regime_filter: "Block entries when the market regime is risk-off",
   fractional_shares: "Allow fractional shares", include_watchlists: "Include my watchlist tickers in the universe", include_etfs: "Include liquid ETFs in the universe" };
 
 const PCT_KEYS = new Set(["max_position_pct", "max_sector_pct", "max_invested_pct", "risk_per_trade_pct", "daily_loss_limit_pct", "max_participation", "max_options_premium_pct",

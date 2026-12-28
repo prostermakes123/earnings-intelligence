@@ -290,7 +290,7 @@ def reset(body: ResetBody, agent: int = Depends(agent_dep), session: Session = D
         raise HTTPException(422, 'Type RESET to confirm. The current account and its history are archived, not deleted.')
     if cfg.agent_row(session, agent).state not in ("STOPPED",):
         raise HTTPException(409, "Stop the agent before resetting the account")
-    if scheduler.cycle_lock.locked():
+    if scheduler.lock_for(agent).locked():
         raise HTTPException(409, "A cycle is running; try again in a moment")
     new, old = pm.reset_account(session, utcnow(), agent)
     return {"archived_account_id": old.id if old else None, "new_account_id": new.id, "cash": f(new.cash)}
@@ -416,6 +416,27 @@ def list_agents(session: Session = Depends(get_db)):
     return {"agents": out, "profiles": {k: v["label"] for k, v in cfg.PROFILES.items()}, "label": SIM_LABEL}
 
 
+@router.get("/compare")
+def compare_agents(session: Session = Depends(get_db)):
+    """Every agent side by side: return curves since each one started, plus the S&P 500 over the same span."""
+    data, out = ms.LiveData(), []
+    for row in cfg.agents(session):
+        acct = pm.active_account(session, row.id)
+        if acct is None:
+            continue
+        p = performance_analyzer.compute(session, acct, data)
+        spy = next((b for b in p["benchmarks"] if b["symbol"] == "SPY"), None)
+        start = p["starting_balance"]
+        out.append({"id": row.id, "name": row.name, "profile": row.profile or "standard", "state": row.state, "since": p["since"],
+                    "equity": p["equity"], "total_return": p["total_return"], "max_drawdown": p["max_drawdown"], "sharpe": p["sharpe"],
+                    "win_rate": p["trading"].get("win_rate"), "profit_factor": p["trading"].get("profit_factor"),
+                    "closed_trades": p["trading"]["closed_trades"], "fills": p["trading"]["fills"],
+                    "spy_return": spy.get("total_return") if spy else None,
+                    "curve": [{"date": d["date"], "ret": d["equity"] / start - 1} for d in p["equity_curve"]],
+                    "spy_curve": [{"date": d["date"], "ret": d["value"] / start - 1} for d in (spy or {}).get("curve", [])]})
+    return {"agents": out, "label": SIM_LABEL}
+
+
 @router.post("/agents")
 def create_agent(body: NewAgentBody, session: Session = Depends(get_db)):
     if not 1_000 <= body.starting_balance <= 10_000_000:
@@ -443,7 +464,9 @@ def _train_now():
 def quant_state(agent: int = Depends(agent_dep), session: Session = Depends(get_db)):
     from ..quant import model
     scan = aggressive.last_scan.get(agent)
+    from ..quant import tracking
     return {"report": model.report(), "training": model.state, "scan": scan and {**scan, "signals": scan["signals"][:40]},
+            "live": tracking.stats(session, {**cfg.AGGRESSIVE_DEFAULTS, **cfg.load(session, agent)}),
             "profile": cfg.profile_of(session, agent), "label": SIM_LABEL}
 
 

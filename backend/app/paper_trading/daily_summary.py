@@ -6,13 +6,13 @@ import logging
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from ..fin_models import utcnow
 from ..models import Notification
 from ..pipeline import get_local_user
 from . import market_scanner as ms, portfolio_manager as pm
-from .config import agent_row
+from .config import agent_row, agents
 from .models import PaperRiskEvent, PaperTrade, PaperTradeDecision
 from .trade_logger import activity
 
@@ -26,17 +26,20 @@ def _utc_bounds(day: date) -> tuple[datetime, datetime]:
     return to_utc(day), to_utc(day + timedelta(days=1))
 
 
-def _kind(day: date) -> str:
-    return f"paper_daily_summary:{day.isoformat()}"
+def _kind(day: date, agent_id: int = 1) -> str:
+    return f"paper_daily_summary:{day.isoformat()}" + (f":a{agent_id}" if agent_id != 1 else "")
 
 
-def build(session, acct, day: date) -> dict:
+def build(session, acct, day: date, agent_id: int = 1, name: str = "") -> dict:
     start, end = _utc_bounds(day)
     fills = session.scalars(select(PaperTrade).where(PaperTrade.account_id == acct.id, PaperTrade.executed_at >= start,
                                                      PaperTrade.executed_at < end).order_by(PaperTrade.executed_at)).all()
     decisions = session.scalars(select(PaperTradeDecision).where(PaperTradeDecision.account_id == acct.id, PaperTradeDecision.ts >= start,
                                                                  PaperTradeDecision.ts < end)).all()
-    risks = session.scalars(select(PaperRiskEvent).where(PaperRiskEvent.ts >= start, PaperRiskEvent.ts < end).order_by(PaperRiskEvent.ts)).all()
+    mine = PaperRiskEvent.account_id == acct.id
+    if agent_id == 1:  # agent #1 also owns the older events recorded without an account
+        mine = or_(mine, PaperRiskEvent.account_id.is_(None))
+    risks = session.scalars(select(PaperRiskEvent).where(mine, PaperRiskEvent.ts >= start, PaperRiskEvent.ts < end).order_by(PaperRiskEvent.ts)).all()
     v = pm.valuation(session, acct)
     equity, day_start = float(v["equity"]), float(pm.day_start_equity(session, acct, day))
     day_pl = equity - day_start
@@ -45,10 +48,11 @@ def build(session, acct, day: date) -> dict:
     # first clause of each reason, so "Stale price: 3960 minutes..." groups with other stale-price rejections
     reasons = Counter((d.rejection_reason or "unspecified").split(";")[0].split(":")[0].strip() for d in rejected)
 
-    lines = [f"Paper trading summary for {day.isoformat()} (simulated: no real orders, no real money)", "",
+    label = f"{name} " if agent_id != 1 and name else ""
+    lines = [f"Paper trading summary for {label}{day.isoformat()} (simulated: no real orders, no real money)", "",
              f"Equity ${equity:,.2f}  |  day P/L {'+' if day_pl >= 0 else '-'}${abs(day_pl):,.2f} ({day_pl / day_start:+.2%})"
              f"  |  total return {equity / float(acct.starting_balance) - 1:+.2%}",
-             f"Cash ${float(acct.cash):,.2f}  |  open positions {len(pm.positions(session, acct))}  |  agent {agent_row(session).state}", ""]
+             f"Cash ${float(acct.cash):,.2f}  |  open positions {len(pm.positions(session, acct))}  |  agent {agent_row(session, agent_id).state}", ""]
     if fills:
         lines.append(f"Fills ({len(fills)}), realized P/L today ${realized:,.2f}:")
         for t in fills:
@@ -60,28 +64,37 @@ def build(session, acct, day: date) -> dict:
     lines += [f"  {n} x {r}" for r, n in reasons.most_common(5)]
     if risks:
         lines += ["", f"Risk events ({len(risks)}):"] + [f"  [{r.severity}] {r.message}" for r in risks[:10]]
-    headline = (f"Paper trading {day.isoformat()}: {len(fills)} fill{'s' if len(fills) != 1 else ''}, day P/L "
+    headline = (f"Paper trading {label}{day.isoformat()}: {len(fills)} fill{'s' if len(fills) != 1 else ''}, day P/L "
                 f"{'+' if day_pl >= 0 else '-'}${abs(day_pl):,.2f}, equity ${equity:,.2f}" + (f", {len(risks)} risk event(s)" if risks else ""))
     return {"subject": headline, "text": "\n".join(lines), "fills": len(fills), "decisions": len(decisions), "risk_events": len(risks),
             "severity": "warning" if any(r.severity in ("critical", "warning") for r in risks) else "info"}
 
 
 def send_if_due(session, now: datetime | None = None, email: bool = True) -> dict | None:
-    """Create today's summary once the session has closed. Returns the summary when one was created."""
+    """Create today's summary for each agent once the session has closed. Returns the first summary created, if any."""
     now = now or utcnow()
     market = ms.market_status(now)
     if market.get("reason") != "After the close" or now.replace(tzinfo=timezone.utc) < datetime.fromisoformat(market["closes_at"]) + DELAY_AFTER_CLOSE:
         return None
     day = date.fromisoformat(market["session_date"])
-    if session.scalar(select(Notification.id).where(Notification.notification_type == _kind(day))):
+    first = None
+    for agent in agents(session):
+        made = _send_one(session, agent, day, email)
+        first = first or made
+    return first
+
+
+def _send_one(session, agent, day: date, email: bool) -> dict | None:
+    kind = _kind(day, agent.id)
+    if session.scalar(select(Notification.id).where(Notification.notification_type == kind)):
         return None
-    acct = pm.active_account(session)
+    acct = pm.active_account(session, agent.id)
     if acct is None:
         return None
-    summary = build(session, acct, day)
-    if agent_row(session).state == "STOPPED" and not summary["fills"] and not summary["risk_events"]:
+    summary = build(session, acct, day, agent.id, agent.name)
+    if agent.state == "STOPPED" and not summary["fills"] and not summary["risk_events"]:
         return None  # agent idle all day: nothing worth reporting
-    session.add(Notification(user_id=get_local_user(session).id, notification_type=_kind(day), severity=summary["severity"],
+    session.add(Notification(user_id=get_local_user(session).id, notification_type=kind, severity=summary["severity"],
                              message=summary["subject"], link="/paper/history"))
     session.commit()
     activity(session, "performance", f"Daily summary created: {summary['subject']}", account_id=acct.id)

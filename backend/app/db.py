@@ -2,13 +2,22 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import DATABASE_URL
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+SQLITE = DATABASE_URL.startswith("sqlite")
+# timeout: paper agents run in parallel threads, so a writer waits up to 30 s for another's commit instead of failing
+connect_args = {"check_same_thread": False, "timeout": 30} if SQLITE else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
+
+if SQLITE:
+    @event.listens_for(engine, "connect")
+    def _sqlite_wal(conn, _record) -> None:
+        cur = conn.cursor()
+        cur.execute("PRAGMA journal_mode=WAL")  # readers no longer block on a writer
+        cur.close()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 

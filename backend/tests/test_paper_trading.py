@@ -448,6 +448,21 @@ def test_daily_summary_sent_once_after_close(session):
     assert daily_summary.send_if_due(session, datetime(2026, 12, 19, 22, 0), email=False) is None    # Saturday: no session
 
 
+def test_daily_summary_covers_every_agent(session):
+    from app.models import Notification
+    from app.paper_trading import config as cfg, daily_summary
+    pm.ensure_account(session)                     # agent #1 idle: no summary
+    row = cfg.create_agent(session, "Risky", "aggressive")
+    scheduler.start(session, row.id)
+    acct = pm.ensure_account(session, row.id)
+    buy(session, acct, qty=5, price=100.0)
+    s = daily_summary.send_if_due(session, datetime(2026, 12, 21, 21, 20), email=False)
+    assert s and "Risky" in s["subject"] and s["fills"] == 1
+    n = session.scalars(select(Notification)).all()
+    assert [x.notification_type for x in n] == [f"paper_daily_summary:2026-12-21:a{row.id}"]
+    assert daily_summary.send_if_due(session, datetime(2026, 12, 21, 22, 0), email=False) is None
+
+
 def test_daily_summary_skipped_when_idle(session):
     from app.paper_trading import daily_summary
     pm.ensure_account(session)  # agent STOPPED, no fills

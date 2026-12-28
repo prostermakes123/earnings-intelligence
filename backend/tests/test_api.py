@@ -86,7 +86,9 @@ def test_paper_agents_are_created_and_isolated():
     assert 1 in ids and aid in ids
     assert client.get("/api/paper-trading/a/999/account").status_code == 404
     q = client.get(f"{base}/quant").json()
-    assert q["profile"] == "aggressive" and "training" in q
+    assert q["profile"] == "aggressive" and "training" in q and q["live"]["predictions"] == 0 and not q["live"]["blocked"]
+    cmp = client.get("/api/paper-trading/compare").json()["agents"]
+    assert {1, aid} <= {a["id"] for a in cmp} and all("curve" in a and "max_drawdown" in a for a in cmp)
 
 
 # ---- stock search on Future Earnings (Finnhub and Gemini faked)

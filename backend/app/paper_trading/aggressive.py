@@ -17,16 +17,18 @@ plus commission. An option still held after expiry is closed at its intrinsic va
 from __future__ import annotations
 
 import json
+import logging
 import math
 import statistics
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..quant import altdata, model, options
+from ..quant import altdata, model, options, tracking
 from . import engine
 from . import market_scanner as ms
 from . import order_executor as ox
@@ -36,6 +38,7 @@ from .models import PaperOrder, PaperPosition
 from .risk_manager import daily_loss, daily_loss_breached
 from .trade_logger import activity, risk_event
 
+log = logging.getLogger("paper_trading")
 PLAY_NAMES = {"directional": "Directional option", "earnings_straddle": "Earnings straddle", "earnings_directional": "Earnings directional option",
               "pead": "Post-earnings drift (stock)", "pead_put": "Post-earnings drift (put)"}
 last_scan: dict[int, dict] = {}  # per agent, for the page
@@ -202,7 +205,7 @@ def settle_expired(session: Session, acct, data, today: date, now: datetime) -> 
 def evaluate(*, s: dict, equity: float, cash: float, positions: list[dict], pending: list[dict], underlying: str, legs: list[dict],
              cost: float, agent_state: str, emergency: bool, entries_blocked: bool, market: dict, calendar: dict, orders_today: int,
              needs_model: bool, model_validated: bool, veto: list[str], crosscheck: dict | None, blocked: set[str], now: datetime,
-             today: date) -> dict:
+             today: date, direction: str = "neutral", sector: str = "Unknown", vol: dict | None = None, live: dict | None = None) -> dict:
     """Every check, pass or fail. legs: [{"symbol", "kind": option|stock, "quote", "contracts"|"shares"}]. cost includes fees."""
     checks: list[dict] = []
 
@@ -218,6 +221,8 @@ def evaluate(*, s: dict, equity: float, cash: float, positions: list[dict], pend
     if needs_model and s["require_validated_model"]:
         check("model_validated", model_validated, "Quant model passed walk-forward validation" if model_validated
               else "Quant model has not passed walk-forward validation: no model-based trades")
+    if needs_model and live is not None:
+        check("model_live", not live.get("blocked"), live.get("reason", ""))
     check("filing_veto", not veto, "No veto-level 8-K items in the last 3 days" if not veto else f"Recent 8-K: {', '.join(veto)}")
     for leg in legs:
         q = leg["quote"]
@@ -238,6 +243,22 @@ def evaluate(*, s: dict, equity: float, cash: float, positions: list[dict], pend
     check("no_duplicate", underlying not in names, "No position or order in this name" if underlying not in names else f"Already exposed to {underlying}")
     check("max_open_positions", len(names) < s["max_open_positions"], f"{len(names)} of {s['max_open_positions']} names used")
     check("daily_order_limit", orders_today + len(legs) <= s["max_orders_per_day"], f"{orders_today} entry orders today (limit {s['max_orders_per_day']})")
+    exposure = _exposure(positions, pending)
+    if direction != "neutral":
+        same = sum(1 for e in exposure.values() if e["direction"] == direction)
+        check("max_same_direction", same < s["max_same_direction"],
+              f"{same} of {s['max_same_direction']} names already bet the stock goes {direction}")
+    if sector and sector != "Unknown":
+        sec = sum(e["value"] for e in exposure.values() if e["sector"] == sector)
+        check("max_sector_exposure", sec + cost <= equity * s["max_sector_pct"] + 0.01,
+              f"{sector}: ${sec + cost:,.2f} after this trade (limit ${equity * s['max_sector_pct']:,.2f})")
+    if vol is not None:
+        iv, rv = vol.get("iv"), vol.get("rv")
+        if not iv or not rv:
+            check("option_price_vs_volatility", True, "Implied or realized volatility unavailable: check skipped")
+        else:
+            check("option_price_vs_volatility", iv <= s["max_iv_to_rv"] * rv,
+                  f"Implied volatility {iv:.0%} vs {rv:.0%} realized over 20 days ({iv / rv:.2f}x, limit {s['max_iv_to_rv']:.2f}x)")
     invested = sum(p["value"] for p in positions) + sum(p["value"] for p in pending)
     premium = sum(p["cost"] for p in positions if p["kind"] == "option") + sum(p["value"] for p in pending if p["kind"] == "option")
     reserved = sum(p["value"] for p in pending)
@@ -263,16 +284,39 @@ def budget(s: dict, equity: float, cash: float, reserved: float, conviction: flo
 
 # ------------------------------------------------------------------ monitor
 
+def _direction(right: str | None) -> str:
+    return "down" if right == "put" else "up"  # calls and stock bet on a rise
+
+
 def _rows(session: Session, acct) -> tuple[list[dict], list[dict]]:
     pos = [{"ticker": p.ticker, "underlying": p.underlying or p.ticker, "kind": p.asset_type or "stock", "cost": float(p.cost_basis),
-            "value": float(p.quantity * (p.last_price or p.avg_price))} for p in pm.positions(session, acct)]
+            "value": float(p.quantity * (p.last_price or p.avg_price)), "direction": _direction(p.option_right), "sector": p.sector or "Unknown"}
+           for p in pm.positions(session, acct)]
     pending = []
     for o in ox.open_orders(session, acct, side="BUY"):
         b = json.loads(o.bracket_json or "{}")
-        mult = 1
         pending.append({"ticker": o.ticker, "underlying": b.get("underlying") or o.ticker, "kind": b.get("asset_type", "stock"),
-                        "value": float((o.quantity - o.filled_quantity) * (o.limit_price or Decimal(0))) * mult})
+                        "value": float((o.quantity - o.filled_quantity) * (o.limit_price or Decimal(0))),
+                        "direction": _direction(b.get("right")), "sector": b.get("sector") or "Unknown"})
     return pos, pending
+
+
+def _exposure(positions: list[dict], pending: list[dict]) -> dict[str, dict]:
+    """Per underlying: value, sector and the bet (up, down, or neutral when it holds both calls and puts, as a straddle does)."""
+    out: dict[str, dict] = {}
+    for x in positions + pending:
+        e = out.setdefault(x["underlying"], {"value": 0.0, "sector": x.get("sector") or "Unknown", "dirs": set()})
+        e["value"] += x["value"]
+        e["dirs"].add(x.get("direction", "up"))
+    for e in out.values():
+        e["direction"] = e["dirs"].pop() if len(e["dirs"]) == 1 else "neutral"
+    return out
+
+
+def realized_vol(fr: dict, days: int = 20) -> float | None:
+    r = np.asarray(fr["ret1"][-days:], dtype=float)
+    r = r[np.isfinite(r)]
+    return float(r.std(ddof=1) * math.sqrt(252)) if len(r) >= days // 2 else None
 
 
 def run_monitor(session: Session, data, now: datetime, state: str, emergency: bool, settings: dict | None = None,
@@ -376,6 +420,16 @@ def scan(session: Session, data, now: datetime, s: dict, held: set[str]) -> dict
                       "as_of": fr["dates"][-1], "earnings": cal.get(t), "congress": congress["by_ticker"].get(t),
                       "smart_money": smart["by_ticker"].get(t), "days_since_earnings": feats.get("days_since_earnings"),
                       "earnings_reaction": feats.get("earnings_reaction"), "rsi14": feats.get("rsi14"), "r21": feats.get("r21")}
+    live = None
+    if bundle:
+        try:
+            tracking.record(session, signals, bundle["trained_at"])
+            tracking.resolve(session, frames, today)
+            live = tracking.stats(session, s)
+        except Exception as exc:  # scorekeeping must never stop trading decisions; the live check then reports unknown
+            session.rollback()
+            log.exception("quant live tracking failed")
+            live = {"blocked": False, "reason": f"Live tracking unavailable ({type(exc).__name__})", "error": True}
     cands = []
     for t, sig in signals.items():
         if t in held:
@@ -395,7 +449,7 @@ def scan(session: Session, data, now: datetime, s: dict, held: set[str]) -> dict
     cands.sort(key=lambda c: -c["score"])
     out = {"ts": now.isoformat() + "Z", "model": {"loaded": bundle is not None, "validated": bool(bundle and bundle["validated"]),
                                                   "trained_at": bundle["trained_at"] if bundle else None},
-           "scanned": len(signals), "failures": failures, "candidates": cands[: s["max_candidates_per_cycle"]],
+           "live": live, "scanned": len(signals), "failures": failures, "candidates": cands[: s["max_candidates_per_cycle"]],
            "signals": sorted(signals.values(), key=lambda x: -(abs((x["p"] or 0.5) - 0.5))),
            "congress": {k: congress.get(k) for k in ("filings", "read", "unreadable", "since", "error")},
            "smart_money": {"funds": len(smart.get("funds", [])), "problems": smart.get("problems", [])[:3]}}
@@ -634,12 +688,17 @@ def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool
             cost = qty * price
             bracket_extra.update(stop=round(stop, 4), take_profit=round(take, 4))
             exit_text = f"Stop-loss {stop:.2f}, take-profit {take:.2f}, time limit {s['pead_hold_days']} days"
+        direction = "neutral" if play == "earnings_straddle" else _direction(legs[0].get("right") if legs else None)
+        vol = None
+        if legs and kind == "option" and play in ("directional", "pead_put"):  # earnings options are priced against the event instead
+            vol = {"iv": legs[0]["quote"].get("iv"), "rv": realized_vol(frames[t]) if t in frames else None}
         news_veto = (news or {}).get("veto") or []
         cross = _crosscheck(s, t, float(uq["price"])) if legs and not uproblem else None
         risk = evaluate(s=s, equity=equity, cash=cash, positions=positions, pending=pending, underlying=t, legs=legs, cost=cost, agent_state=state,
                         emergency=emergency, entries_blocked=acct.entries_blocked_date == today, market=market, calendar=calendar,
                         orders_today=orders_today, needs_model=needs_model, model_validated=bool(sc["model"]["validated"]), veto=news_veto,
-                        crosscheck=cross, blocked=blocked, now=now, today=today) if legs else None
+                        crosscheck=cross, blocked=blocked, now=now, today=today, direction=direction, sector=sector, vol=vol,
+                        live=sc.get("live")) if legs else None
         approved = bool(risk and risk["approved"] and qty > 0)
         reason = why_not or (risk["reason"] if risk and not risk["approved"] else "Budget too small for one contract or share" if qty <= 0 else None)
         dec_ticker = legs[0]["symbol"] if legs else t
@@ -649,6 +708,7 @@ def run_cycle(session: Session, data, now: datetime, state: str, emergency: bool
                              proposed_value=Decimal(str(round(cost, 2))) if legs else None,
                              indicators={"signal": parts, "underlying": t, "underlying_price": uq.get("price"), "legs": [
                                  {k: leg["quote"].get(k) for k in ("symbol", "strike", "expiry", "bid", "ask", "volume", "open_interest", "iv")} for leg in legs],
+                                 "realized_vol": vol.get("rv") if vol else None,
                                  "rsi14": sig.get("rsi14"), "r21": sig.get("r21"), "earnings": sig.get("earnings"),
                                  "congress": sig.get("congress"), "smart_money": sig.get("smart_money")},
                              fundamentals=altdata.screen_metrics(t), news=(news or {}).get("top", []), risk=risk["checks"] if risk else [],

@@ -217,3 +217,20 @@ class PaperRiskEvent(Base):
     ticker = Column(String(32), nullable=True)
     message = Column(Text, nullable=False)
     data_json = Column(Text, nullable=False, default="{}")
+
+
+class PaperQuantPrediction(Base):
+    """One quant-model forecast per stock per trading day (the first scan's), scored HORIZON trading days later.
+    Shared by every aggressive agent: it tracks the model, not an account. Append-only apart from the outcome."""
+    __tablename__ = "paper_quant_predictions"
+    __table_args__ = (UniqueConstraint("as_of", "ticker", name="uq_quant_prediction"),)
+    id = Column(Integer, primary_key=True)
+    as_of = Column(Date, nullable=False, index=True)     # the daily bar the forecast was made on
+    ticker = Column(String(32), nullable=False)
+    p = Column(Float, nullable=False)                    # blended model chance of a rise, before news/Congress/13F nudges
+    p_market = Column(Float)
+    p_selection = Column(Float)
+    model_trained_at = Column(String(40))
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    fwd_return = Column(Float)                           # adjusted close HORIZON trading days later / close on as_of - 1
+    resolved_on = Column(Date)

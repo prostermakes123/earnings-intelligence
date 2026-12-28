@@ -65,6 +65,11 @@ AGGRESSIVE_NUMERIC = {
     "daily_loss_limit_pct": (0.08, 0.01, 0.30),
     "max_open_positions": (12, 1, 40),
     "max_orders_per_day": (12, 1, 100),                 # trader-risk: daily order limit
+    "max_same_direction": (5, 1, 40),                   # names betting the same way (calls and stock = up, puts = down; straddles neither)
+    "max_sector_pct": (0.30, 0.05, 1.0),                # exposure to one sector, by value
+    "max_iv_to_rv": (1.5, 0.5, 5.0),                    # skip calls/puts whose implied volatility is above this x the 20-day realized
+    "live_min_days": (20, 5, 250),                      # trading days of resolved live forecasts before the live check can block
+    "live_min_auc": (0.50, 0.40, 0.60),                 # block model trades when the live AUC falls below this
     "max_new_orders_per_cycle": (4, 0, 20),
     "min_order_value": (50, 1, 100_000),
     "long_threshold": (0.60, 0.50, 0.90),               # model probability of a rise needed for calls / stock
@@ -107,12 +112,12 @@ AGGRESSIVE_NUMERIC = {
 }
 AGGRESSIVE_BOOLEAN = {"trade_directional_options": True, "trade_earnings_options": True, "trade_pead_stocks": True, "require_validated_model": True,
                       "fractional_shares": True, "include_watchlists": True, "include_etfs": True, "use_news": True, "use_congress_trades": True,
-                      "use_13f": True, "price_crosscheck": True, "regime_filter": False}
+                      "use_13f": True, "price_crosscheck": True, "regime_filter": False, "live_check": True}
 AGGRESSIVE_TEXT = {"extra_tickers": "", "blocked_tickers": ""}
 AGGRESSIVE_INTEGERS = {"scan_interval_minutes", "monitor_interval_seconds", "max_open_positions", "max_orders_per_day", "max_new_orders_per_cycle",
                        "option_min_dte", "option_target_dte", "option_max_dte", "option_exit_dte", "option_stale_minutes", "earnings_lookahead_days",
                        "pead_hold_days", "max_candidates_per_cycle", "stale_price_minutes", "trade_start_minutes_after_open",
-                       "trade_stop_minutes_before_close", "option_min_open_interest", "option_min_volume"}
+                       "trade_stop_minutes_before_close", "option_min_open_interest", "option_min_volume", "max_same_direction", "live_min_days"}
 AGGRESSIVE_DEFAULTS = {**{k: v[0] for k, v in AGGRESSIVE_NUMERIC.items()}, **AGGRESSIVE_BOOLEAN, **AGGRESSIVE_TEXT}
 
 PROFILES = {
