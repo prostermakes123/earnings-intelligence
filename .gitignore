@@ -27,3 +27,6 @@ frontend/.vite/
 Thumbs.db
 .vscode/
 .idea/
+
+# Logs
+data/*.log
