@@ -123,7 +123,11 @@ export function StockChart({ ticker, live }: { ticker: string; live?: LiveTick |
   const change = point && base ? point.close - base : null;
   const up = (rows.at(-1)?.close ?? 0) >= (base ?? 0);
   const color = up ? POS : NEG;
-  const label = VIEWS.find((v) => v[1] === range)![2];
+  // Market closed (latest bar > 30 min old): say which session the intraday views show instead of "Past hour".
+  const lastAt = rows.at(-1) ? Date.parse(rows.at(-1)!.date) : null;
+  const closed = lastAt != null && !live && Date.now() - lastAt > 30 * 60_000;
+  const day = lastAt ? new Date(lastAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "";
+  const label = closed && range === "1h" ? `Last trading hour, ${day}` : closed && range === "1d" ? `${day} session` : VIEWS.find((v) => v[1] === range)![2];
   const hi = rows.length ? Math.max(...rows.map((r) => r.close)) : null, lo = rows.length ? Math.min(...rows.map((r) => r.close)) : null;
   const vol = rows.reduce((s, r) => s + (r.volume || 0), 0);
   // 1W: one tick per trading day (first bar of each day) instead of repeated day labels.
@@ -242,6 +246,7 @@ export function StockChart({ ticker, live }: { ticker: string; live?: LiveTick |
           </dl>
         )}
         <p className="mt-2 text-[12px] text-faint">Yahoo Finance, may be delayed. {range === "1d" ? "Shaded areas are pre-market and after-hours trading; refreshes every minute." : chart.data?.intraday ? "Regular trading hours only; refreshes every minute." : "Daily closes."}
+          {closed && " Market closed: showing the latest session. Overnight (24-hour market) trading isn't included, so brokers that offer it can show a different price right now."}
           {comparing && ` Compare lines show % change from each stock's own ${usePrev ? "previous close" : "start of the period"}; stats below are for ${ticker}.`}</p>
       </div>
     </Card>

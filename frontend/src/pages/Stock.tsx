@@ -53,6 +53,9 @@ export default function Stock({ ticker, active = true }: { ticker: string; activ
               {fresh ? (
                 <span className="ml-2 inline-flex items-center gap-1.5 text-muted" title="Latest trade from Finnhub's real-time feed">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />Live · {new Date(fresh.time).toLocaleTimeString()}</span>
+              ) : Date.now() - Date.parse(q.as_of) > 30 * 60_000 ? (
+                <span className="ml-2 text-faint" title={`${q.source}. Overnight (24-hour market) trades aren't in this data, so a broker's overnight price can differ.`}>
+                  Market closed · last regular-session price, {new Date(q.as_of).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
               ) : <span className="ml-2 text-faint" title={q.source}>as of {new Date(q.as_of).toLocaleString()}</span>}</div>
           </div>
         ) : <div className="skeleton h-14 w-48 rounded" />}
