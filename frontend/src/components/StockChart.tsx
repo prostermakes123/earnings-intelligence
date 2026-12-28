@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { GitCompareArrows, X } from "lucide-react";
-import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../lib/api";
 import { useApi, useDebounced } from "../lib/hooks";
 import { searchSymbols, type SymbolHit } from "../lib/symbols";
 import { cn } from "../lib/format";
 import { Card, ErrorBox, compact, num } from "./fi";
 
-interface Bar { date: string; close: number; adj_close: number; volume: number }
+interface Bar { date: string; close: number; adj_close: number; volume: number; session?: "pre" | "regular" | "post" }
 interface ChartData { prices: Bar[]; intraday?: boolean; previous_close?: number | null }
 
 // [button, API range, period label]. 1H/1D/1W are intraday bars (regular session); the rest are daily closes.
@@ -21,6 +21,11 @@ function when(iso: string, range: string, long = false) {
   if (range === "1h" || range === "1d") return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", ...(long ? { month: "short", day: "numeric" } : {}) });
   if (range === "1w") return d.toLocaleString(undefined, { month: "short", day: "numeric", ...(long ? { hour: "numeric", minute: "2-digit" } : {}) });
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(long || range === "5y" ? { year: "numeric" } : {}) });
+}
+
+function Move({ from, to }: { from: number; to: number }) {
+  const d = to - from, sign = d >= 0 ? "+" : "−";
+  return <span style={{ color: d >= 0 ? POS : NEG }}>{sign}{num(Math.abs(d))} ({sign}{Math.abs((d / from) * 100).toFixed(2)}%)</span>;
 }
 
 const COMPARE_COLORS = ["#8FAFD6", "#F5B700", "#B79CFF"]; // info, warn, violet: never green/red, which mean up/down here
@@ -77,7 +82,9 @@ function ComparePicker({ exclude, onPick, onClose }: { exclude: string[]; onPick
 export function StockChart({ ticker }: { ticker: string }) {
   const [range, setRange] = useState("1d");
   const [hover, setHover] = useState<number | null>(null);
-  const [compare, setCompare] = useState<string[]>([]);
+  // Comparisons are remembered per company (localStorage), so reopening a tab restores them.
+  const [compare, setCompare] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(`fi.compare.${ticker}`) ?? "[]"); } catch { return []; } });
+  useEffect(() => { localStorage.setItem(`fi.compare.${ticker}`, JSON.stringify(compare)); }, [ticker, compare]);
   const [picking, setPicking] = useState(false);
   const [others, setOthers] = useState<Record<string, ChartData | { error: string }>>({});
   const [tick, setTick] = useState(0);
@@ -115,6 +122,15 @@ export function StockChart({ ticker }: { ticker: string }) {
   const vol = rows.reduce((s, r) => s + (r.volume || 0), 0);
   // 1W: one tick per trading day (first bar of each day) instead of repeated day labels.
   const ticks = range === "1w" ? rows.filter((r, i) => i === 0 || new Date(r.date).toDateString() !== new Date(rows[i - 1].date).toDateString()).map((r) => r.date) : undefined;
+  // 1D extended hours: shade each pre-market / after-hours stretch; header splits regular-session vs extended move.
+  const areas: { x1: string; x2: string }[] = [];
+  rows.forEach((r, i) => {
+    if (!r.session || r.session === "regular") return;
+    if (i > 0 && rows[i - 1].session === r.session) areas[areas.length - 1].x2 = r.date; else areas.push({ x1: r.date, x2: r.date });
+  });
+  const SESSION = { pre: "Pre-market", post: "After hours" } as const;
+  const last = rows.at(-1), lastRegular = [...rows].reverse().find((r) => !r.session || r.session === "regular");
+  const extended = hover == null && last?.session && last.session !== "regular" && lastRegular && base ? last : null;
   const adjReturn = !chart.data?.intraday && rows.length > 1 ? rows.at(-1)!.adj_close / rows[0].adj_close - 1 : null;
 
   // Compare mode: one row per main-ticker bar; each series is % change from its own baseline (keys v0..vN, tickers can contain dots).
@@ -160,11 +176,10 @@ export function StockChart({ ticker }: { ticker: string }) {
           <div aria-live="off">
             <div className="num text-[26px] font-semibold leading-tight text-ink">{point ? num(point.close) : "—"}</div>
             <div className="num text-[13px]">
-              {change != null && base ? (
-                <span style={{ color: change >= 0 ? POS : NEG }}>{change >= 0 ? "+" : "−"}{num(Math.abs(change))} ({change >= 0 ? "+" : "−"}{Math.abs((change / base) * 100).toFixed(2)}%)</span>
-              ) : null}
-              <span className="ml-2 text-muted">{hover != null && point ? when(point.date, range, true) : label}{usePrev && hover == null ? " · vs previous close" : ""}</span>
+              {extended ? <Move from={base!} to={lastRegular!.close} /> : change != null && base ? <Move from={base} to={point!.close} /> : null}
+              <span className="ml-2 text-muted">{hover != null && point ? `${when(point.date, range, true)}${point.session && point.session !== "regular" ? ` · ${SESSION[point.session]}` : ""}` : extended ? "Regular session" : label}{usePrev && hover == null ? " · vs previous close" : ""}</span>
             </div>
+            {extended && <div className="num text-[13px]"><Move from={lastRegular!.close} to={extended.close} /><span className="ml-2 text-muted">{SESSION[extended.session as "pre" | "post"]}</span></div>}
           </div>
           <div role="group" aria-label="Chart range" className="flex flex-wrap gap-0.5">
             {VIEWS.map(([btn, r]) => (
@@ -198,6 +213,7 @@ export function StockChart({ ticker }: { ticker: string }) {
                 <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} minTickGap={56} ticks={ticks} tickFormatter={(v) => when(String(v), range)} />
                 <YAxis orientation="right" tick={axis} axisLine={false} tickLine={false} width={56} domain={["auto", "auto"]}
                   tickFormatter={(v) => comparing ? `${Number.isInteger(Number(v)) ? Number(v) : Number(v).toFixed(1)}%` : num(Number(v))} />
+                {areas.map((a) => <ReferenceArea key={a.x1} x1={a.x1} x2={a.x2} fill="#FFFFFF" fillOpacity={0.035} stroke="none" ifOverflow="hidden" />)}
                 <Tooltip content={() => null} cursor={{ stroke: "#9BA0A6", strokeWidth: 1 }} isAnimationActive={false} />
                 {comparing ? <ReferenceLine y={0} stroke="#5A5F66" strokeDasharray="2 4" /> : base != null && <ReferenceLine y={base} stroke="#5A5F66" strokeDasharray="2 4" />}
                 {comparing ? series.map((s, i) => (
@@ -219,7 +235,7 @@ export function StockChart({ ticker }: { ticker: string }) {
               <dd className="num text-[13px] text-ink">{adjReturn != null ? `${adjReturn >= 0 ? "+" : ""}${(adjReturn * 100).toFixed(1)}%` : compact(vol)}</dd></div>
           </dl>
         )}
-        <p className="mt-2 text-[12px] text-faint">Yahoo Finance, may be delayed. {chart.data?.intraday ? "Regular trading hours only; intraday views refresh every minute." : "Daily closes."}
+        <p className="mt-2 text-[12px] text-faint">Yahoo Finance, may be delayed. {range === "1d" ? "Shaded areas are pre-market and after-hours trading; refreshes every minute." : chart.data?.intraday ? "Regular trading hours only; refreshes every minute." : "Daily closes."}
           {comparing && ` Compare lines show % change from each stock's own ${usePrev ? "previous close" : "start of the period"}; stats below are for ${ticker}.`}</p>
       </div>
     </Card>

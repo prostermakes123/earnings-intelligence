@@ -116,8 +116,7 @@ def company_news(symbol: str, days: int = 7):
     return {"symbol": symbol.upper(), "articles": out[:40]}
 
 
-# shortcut: in-memory, so summaries are regenerated after a backend restart; persist if AI cost matters more.
-_news_summaries: dict[str, dict] = {}
+# Stored in the data_cache table, so a summary survives backend restarts until it is an hour old.
 SUMMARY_TTL = timedelta(hours=1)
 
 
@@ -127,9 +126,11 @@ async def company_news_summary(symbol: str, refresh: bool = False):
     from starlette.concurrency import run_in_threadpool
     from ..ai import AINotConfigured, ask_json
     symbol = _ticker(symbol)
-    hit = _news_summaries.get(symbol)
-    if hit and not refresh and datetime.now(timezone.utc) - datetime.fromisoformat(hit["generated_at"]) < SUMMARY_TTL:
-        return {**hit, "cached": True}
+    key = f"newssummary:{symbol}"
+    with SessionLocal() as session:
+        row = session.get(P.DataCache, key)
+        if row and not refresh and P.utcnow() - row.fetched_at < SUMMARY_TTL:
+            return {**json.loads(row.payload_json), "cached": True}
     articles = (await run_in_threadpool(company_news, symbol))["articles"][:30]
     if not articles:
         raise HTTPException(404, f"No news about {symbol} from the last 7 days to summarize")
@@ -145,7 +146,9 @@ async def company_news_summary(symbol: str, refresh: bool = False):
     out = {**result, "model": model, "ticker": symbol, "generated_at": datetime.now(timezone.utc).isoformat(),
            "articles": [{"n": i + 1, "headline": a["headline"], "url": a["url"], "source": a["source"]} for i, a in enumerate(articles)],
            "label": f"AI summary of {len(articles)} headlines and provider summaries (not full articles), last 7 days"}
-    _news_summaries[symbol] = out
+    with SessionLocal() as session:
+        session.merge(P.DataCache(key=key, source="ai", payload_json=json.dumps(out), fetched_at=P.utcnow()))
+        session.commit()
     return out
 
 

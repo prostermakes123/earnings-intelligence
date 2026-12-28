@@ -17,6 +17,7 @@ import re
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from html.parser import HTMLParser
 
 import httpx
@@ -143,8 +144,9 @@ class YahooFinnhubMarketData:
         # Header, not ?token=: request URLs end up in logs.
         return _get("finnhub", f"https://finnhub.io/api/v1{path}", params=params, headers={"X-Finnhub-Token": FINNHUB_API_KEY}).json()
 
-    def _chart(self, symbol: str, range_: str, interval: str = "1d") -> dict:
-        response = _get("yahoo", self.CHART.format(symbol=symbol), params={"range": range_, "interval": interval, "events": "div,splits"})
+    def _chart(self, symbol: str, range_: str, interval: str = "1d", prepost: bool = False) -> dict:
+        params = {"range": range_, "interval": interval, "events": "div,splits", **({"includePrePost": "true"} if prepost else {})}
+        response = _get("yahoo", self.CHART.format(symbol=symbol), params=params)
         result = (response.json().get("chart") or {}).get("result")
         if not result:
             raise ProviderError(f"No Yahoo data for {symbol}")
@@ -212,14 +214,15 @@ class YahooFinnhubMarketData:
             return list(by_date.values())
         return cached(f"history:{symbol}:{period}", timedelta(hours=6), "yahoo", fetch)
 
-    # view -> (Yahoo range, bar interval). Regular session only; "1h" is the last 60 minutes of the latest session.
+    # view -> (Yahoo range, bar interval). "1d" includes pre-market and after-hours bars (each row has a `session`);
+    # the others are regular session only; "1h" is the last 60 minutes of the latest regular session.
     INTRADAY = {"1h": ("1d", "1m"), "1d": ("1d", "2m"), "1w": ("5d", "15m")}
 
     def get_intraday(self, symbol: str, view: str) -> dict:
         """Intraday bars oldest-first (`date` is an ISO timestamp) plus the close before the window, for the 1H/1D/1W charts."""
         range_, interval = self.INTRADAY[view]
         def fetch():
-            node = self._chart(symbol, range_, interval)
+            node = self._chart(symbol, range_, interval, prepost=view == "1d")
             quote = (node.get("indicators", {}).get("quote") or [{}])[0]
             closes, volumes = quote.get("close") or [], quote.get("volume") or []
             rows = [{"ts": ts, "close": float(closes[i]), "volume": _num(volumes[i] if i < len(volumes) else None) or 0.0}
@@ -228,9 +231,16 @@ class YahooFinnhubMarketData:
             # so the last point is pinned to the quote's official latest price; every range then ends at the same price.
             meta, step = node["meta"], {"1m": 60, "2m": 120, "15m": 900}[interval]
             price, at = _num(meta.get("regularMarketPrice")), meta.get("regularMarketTime")
-            if price is not None and at and rows:
-                if at - rows[-1]["ts"] < step: rows[-1]["close"] = price
-                else: rows.append({"ts": at, "close": price, "volume": 0.0})
+            # Sessions: before 9:30 ET is pre-market; at/after the last regular trade time (1:00 PM on half days) is after hours.
+            et = ZoneInfo("America/New_York")
+            for row in rows:
+                local = datetime.fromtimestamp(row["ts"], tz=et)
+                row["session"] = "pre" if (local.hour, local.minute) < (9, 30) else "post" if at and row["ts"] >= at else "regular"
+            regular = [row for row in rows if row["session"] == "regular"]
+            if price is not None and at and regular:
+                if at - regular[-1]["ts"] < step: regular[-1]["close"] = price
+                elif not any(row["session"] == "post" for row in rows):
+                    rows.append({"ts": at, "close": price, "volume": 0.0, "session": "regular"})
             if view == "1h" and rows:
                 rows = [r for r in rows if r["ts"] >= rows[-1]["ts"] - 3600]
             for r in rows:
